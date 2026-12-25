@@ -39,8 +39,11 @@ class FlagTracker {
 
     val ejectCount: Int get() = ejects.size
 
-    /** [level]: 2 critical, 1 flagged, 0 borderline, -1 clear. [now] is time since boot. */
-    fun onResult(level: Int, now: Long): Action {
+    /**
+     * [level]: 2 critical, 1 flagged, 0 borderline, -1 clear. [now] is time since boot. [flagsNeeded] is how
+     * many flags within a minute block when they aren't in a row.
+     */
+    fun onResult(level: Int, now: Long, flagsNeeded: Int = FLAGS_IN_WINDOW): Action {
         while (ejects.isNotEmpty() && now - ejects.first() > EJECT_WINDOW_MS) ejects.removeFirst()
         while (flags.isNotEmpty() && now - flags.first() > WINDOW_MS) flags.removeFirst()
         if (level >= 0) watchUntil = now + WATCH_MS
@@ -54,7 +57,7 @@ class FlagTracker {
             flags.addLast(now)
             lastWasFlag = true
             lastWasCritical = level == 2
-            if (!inARow && flags.size < FLAGS_IN_WINDOW) return Action.FLAGGED
+            if (!inARow && flags.size < flagsNeeded) return Action.FLAGGED
 
             flags.clear()
             lastWasFlag = false

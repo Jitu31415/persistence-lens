@@ -17,7 +17,9 @@ data class YoloDetectionResult(
     val bellyConf: Float = 0f,
     val maleChestConf: Float = 0f,
     val exposedCount: Int = 0,
-    val coveredCount: Int = 0
+    val coveredCount: Int = 0,
+    /** Underwear, swimwear or a bare belly, over all views. Used by strict mode only. */
+    val revealingConf: Float = 0f
 )
 
 class YoloNsfwDetector(context: Context) {
@@ -39,6 +41,7 @@ class YoloNsfwDetector(context: Context) {
     // NudeNet v3: 0 FEMALE_GENITALIA_COVERED, 15 ANUS_COVERED, 16 FEMALE_BREAST_COVERED, 17 BUTTOCKS_COVERED
     private val coveredClassIds = setOf(0, 15, 16, 17)
     private val bellyClassId = 13 // BELLY_EXPOSED
+    private val revealingClassIds = setOf(0, 13, 17) // not 16: it also means ordinary clothes
     private val maleChestClassId = 5 // MALE_BREAST_EXPOSED
 
     /** Number of distinct boxes after greedy NMS. A box is [cx, cy, w, h, conf]. */
@@ -110,6 +113,7 @@ class YoloNsfwDetector(context: Context) {
             if (hit.confidence > best.confidence) {
                 best = best.copy(confidence = hit.confidence, areaRatio = hit.areaRatio / SQUARES)
             }
+            if (hit.revealingConf > best.revealingConf) best = best.copy(revealingConf = hit.revealingConf)
         }
         return best
     }
@@ -159,6 +163,7 @@ class YoloNsfwDetector(context: Context) {
         val totalPixels = planeSize.toFloat()
         var coveredConf = 0f
         var bellyConf = 0f
+        var revealingConf = 0f
         var maleChestConf = 0f
         val exposedBoxes = ArrayList<FloatArray>()
         val coveredBoxes = ArrayList<FloatArray>()
@@ -187,6 +192,7 @@ class YoloNsfwDetector(context: Context) {
                     }
                     if (bestClass in coveredClassIds && maxClassConf > coveredConf) coveredConf = maxClassConf
                     if (bestClass == bellyClassId && maxClassConf > bellyConf) bellyConf = maxClassConf
+                    if (bestClass in revealingClassIds && maxClassConf > revealingConf) revealingConf = maxClassConf
                     if (bestClass == maleChestClassId && maxClassConf > maleChestConf) maleChestConf = maxClassConf
 
                     if (bestClass in exposedClassIds && maxClassConf >= 0.05f && maxClassConf > bestConf) {
@@ -201,7 +207,7 @@ class YoloNsfwDetector(context: Context) {
 
         return YoloDetectionResult(
             bestConf, bestArea, coveredConf, bellyConf, maleChestConf,
-            countAfterNms(exposedBoxes), countAfterNms(coveredBoxes)
+            countAfterNms(exposedBoxes), countAfterNms(coveredBoxes), revealingConf
         )
     }
 

@@ -79,4 +79,16 @@ class TurnOffLogicTest {
         assertTrue(TurnOffLogic.looksPasted("I want ", "I want to protect my time"))
         assertTrue(TurnOffLogic.looksPasted("x", promise))
     }
+
+    @Test
+    fun leavingStrictModeTakesTwelveHours() {
+        val wait = TurnOffLogic.STRICT_WAIT_MS
+        fun phase(counted: Long) = TurnOffLogic.phase(TurnOffLogic.Request(counted, 0, 1), wait)
+        assertEquals(12L * 3_600_000L, wait)
+        assertEquals(TurnOffLogic.Phase.WAITING, phase(wait - 1))
+        assertEquals(TurnOffLogic.Phase.READY, phase(wait))
+        assertEquals(TurnOffLogic.Phase.EXPIRED, phase(wait + TurnOffLogic.WINDOW_MS))
+        assertEquals(1L, TurnOffLogic.remainingMs(TurnOffLogic.Request(wait - 1, 0, 1), wait))
+        assertEquals("the 24-hour wait is unchanged", TurnOffLogic.Phase.WAITING, TurnOffLogic.phase(TurnOffLogic.Request(wait, 0, 1)))
+    }
 }

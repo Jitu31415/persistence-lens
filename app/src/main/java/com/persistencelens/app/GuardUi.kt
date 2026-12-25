@@ -221,6 +221,8 @@ private fun SetupScreen(
             )
         }
 
+        StrictCard(now)
+
         SectionCard("Adult movies (optional)") { MovieSection(now) }
 
         Button(
@@ -338,7 +340,8 @@ private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Un
 private fun StatusTab(now: Long, onMinimize: () -> Unit) {
     val ctx = LocalContext.current
     val soft = CalibrationStore.getSoftThreshold(ctx)
-    val hard = CalibrationStore.getHardThreshold(ctx)
+    val strict = remember(now) { StrictMode.isOn(ctx) }
+    val hard = if (strict) StrictRules.SCORE else CalibrationStore.getHardThreshold(ctx)
     val lockouts = LockoutStore.active(ctx)
     val dnsBad = DnsWatchdog.violated
     val lastAt = GuardStatus.lastScanAtMs
@@ -358,11 +361,12 @@ private fun StatusTab(now: Long, onMinimize: () -> Unit) {
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    if (dnsBad) "Safe DNS is off" else "Protection is active",
+                    if (dnsBad) "Safe DNS is off" else if (strict) "Strict protection is active" else "Protection is active",
                     style = MaterialTheme.typography.titleLarge
                 )
                 Text(
                     if (dnsBad) "Most apps are blocked until Private DNS is restored (Settings → Network → Private DNS)."
+                    else if (strict) "The screen is checked about every 15 seconds, and every 8 seconds while a video plays."
                     else "The screen is checked about every 30 seconds, and every 15 seconds while a video plays.",
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -371,6 +375,18 @@ private fun StatusTab(now: Long, onMinimize: () -> Unit) {
 
         val turnOffPhase = remember(now) { TurnOffGuard.status(ctx).phase }
         if (turnOffPhase == TurnOffLogic.Phase.WAITING || turnOffPhase == TurnOffLogic.Phase.READY) TurnOffCard(now)
+        val strictPhase = remember(now) { StrictMode.status(ctx).phase }
+        if (strictPhase == TurnOffLogic.Phase.WAITING || strictPhase == TurnOffLogic.Phase.READY) StrictCard(now)
+
+        if (remember(now) { AccessibilityShortcut.isAssigned(ctx) }) {
+            SectionCard("Accessibility shortcut") {
+                Text(
+                    "A shortcut, such as holding both volume keys, can switch protection off without the 24-hour wait. " +
+                            "To remove it, finish the turn-off steps, take the shortcut away, then start protection again.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
 
         SectionCard("Last check") {
             if (lastAt == 0L) {
@@ -390,7 +406,7 @@ private fun StatusTab(now: Long, onMinimize: () -> Unit) {
         SectionCard("Confirmed blocks (last app checked)") {
             Text("Confirmed: ${GuardStatus.hardStrikes} of 2   ·   Borderline re-checks: ${GuardStatus.softStrikes}")
             Text(
-                "A flag counts only if the next check agrees, or if there are three within a minute. Two confirmed blocks within " +
+                "A flag counts only if the next check agrees, or if there are ${if (strict) "two" else "three"} within a minute. Two confirmed blocks within " +
                         "10 minutes lock the app for 10 minutes. Borderline results only make checks more frequent.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -475,7 +491,8 @@ private fun DetailRow(label: String, value: String) {
 private fun DetailsTab(now: Long, dns: DnsCheckResult, showDiag: Boolean, onShowDiag: (Boolean) -> Unit) {
     val ctx = LocalContext.current
     val soft = CalibrationStore.getSoftThreshold(ctx)
-    val hard = CalibrationStore.getHardThreshold(ctx)
+    val strict = remember(now) { StrictMode.isOn(ctx) }
+    val hard = if (strict) StrictRules.SCORE else CalibrationStore.getHardThreshold(ctx)
     val crit = CalibrationStore.getCriticalThreshold(ctx)
 
     Column(
@@ -508,6 +525,8 @@ private fun DetailsTab(now: Long, dns: DnsCheckResult, showDiag: Boolean, onShow
             )
         }
 
+        StrictCard(now)
+
         SectionCard("Adult movies") { MovieSection(now) }
 
         SectionCard("Updates") { UpdateSection(now) }
@@ -518,7 +537,8 @@ private fun DetailsTab(now: Long, dns: DnsCheckResult, showDiag: Boolean, onShow
                         "when needed, reads text from the screen. The results are combined into one risk score. " +
                         "Borderline scores only trigger quicker re-checks. A flagged score must be seen twice in a row, " +
                         "or three times within a minute, before the app is sent home; two such confirmations within " +
-                        "10 minutes lock it for 10 minutes.",
+                        "10 minutes lock it for 10 minutes. Strict mode has lower limits, also flags revealing clothes, " +
+                        "checks about twice as often and needs only two flags within a minute.",
                 style = MaterialTheme.typography.bodyMedium
             )
         }

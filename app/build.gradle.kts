@@ -24,8 +24,8 @@ android {
         applicationId = "com.example.phase1"
         minSdk = 30
         targetSdk = 36
-        versionCode = 5
-        versionName = "4.0"
+        versionCode = 6
+        versionName = "4.1"
 
         ndk {
             // Phones only; ./gradlew assembleDebug -Pemulator builds for PC emulators instead.

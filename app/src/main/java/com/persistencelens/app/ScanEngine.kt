@@ -145,14 +145,12 @@ class ScanEngine(private val service: WindowStateTrackerService) {
         var failedCaptures = 0
 
         while (coroutineContext.isActive) {
+            val strict = StrictMode.isOn(service)
+            val scanInterval = if (strict) StrictRules.SCAN_INTERVAL_MS else SCAN_INTERVAL_MS
+            val videoInterval = if (strict) StrictRules.VIDEO_SCAN_INTERVAL_MS else VIDEO_SCAN_INTERVAL_MS
+            val newAppGap = if (strict) StrictRules.NEW_APP_GAP_MS else NEW_APP_GAP_MS
             val cycleStart = DeviceClock.elapsedMs()
             try {
-                if (DnsChecker.isConfiguringDns) {
-                    Diag.state("skip", "paused for setup")
-                    lastScanSig = null
-                    delay(1_500L)
-                    continue
-                }
                 if (!powerManager.isInteractive) {
                     Diag.state("skip", "screen off")
                     lastScanSig = null
@@ -217,7 +215,7 @@ class ScanEngine(private val service: WindowStateTrackerService) {
                 }
                 blackFrames = 0
                 if (frame == null) { // a protected window of another app, such as a bank
-                    delay(SCAN_INTERVAL_MS)
+                    delay(scanInterval)
                     continue
                 }
 
@@ -228,7 +226,7 @@ class ScanEngine(private val service: WindowStateTrackerService) {
                 val frameIsLandscape = frame.width > frame.height
                 val inferStart = DeviceClock.elapsedMs()
                 val (score, features) = try {
-                    model.classifyScreen(frame, uiText = screen.text)
+                    model.classifyScreen(frame, uiText = screen.text, strict = strict)
                 } finally {
                     frame.recycle()
                 }
@@ -237,7 +235,7 @@ class ScanEngine(private val service: WindowStateTrackerService) {
                 val now = DeviceClock.elapsedMs()
                 val sameAsLast = lastScanPkg == pkg && model.sameFrame(features.sig, lastScanSig)
 
-                if (features.matchedExplicitWords.size > EXPLICIT_WORD_LIMIT) {
+                if (features.matchedExplicitWords.size > wordLimit()) {
                     Diag.log("INF", "pkg=$pkg explicit words=${features.matchedExplicitWords.size} -> ejected")
                     ejectForExplicitWords(pkg, features.matchedExplicitWords)
                     lastScanSig = null
@@ -249,14 +247,18 @@ class ScanEngine(private val service: WindowStateTrackerService) {
                 val level = when {
                     score >= crit -> 2
                     score >= hard -> 1
+                    strict && StrictRules.isFlagged(
+                        score, features.cnnScore, features.yoloRevealing, features.styleSexy, features.styleHentai,
+                        features.pictureScore
+                    ) -> 1
                     score >= soft -> 0
                     else -> -1
                 }
                 val verdict = if (level >= 1) "flagged" else if (level == 0) "borderline" else "clear"
                 val appName = GuardEvents.appLabel(service, pkg)
-                val action = st.onResult(level, now)
+                val action = st.onResult(level, now, if (strict) StrictRules.FLAGS_IN_WINDOW else FlagTracker.FLAGS_IN_WINDOW)
                 // Movies change from shot to shot, so look more often while one is playing.
-                val normalDelay = if (!sameAsLast && isVideoPlaying(frameIsLandscape)) VIDEO_SCAN_INTERVAL_MS else SCAN_INTERVAL_MS
+                val normalDelay = if (!sameAsLast && isVideoPlaying(frameIsLandscape)) videoInterval else scanInterval
                 val nextDelay = when {
                     action == FlagTracker.Action.EJECT -> 15_000L
                     st.recheckSoon -> FlagTracker.RECHECK_MS
@@ -294,9 +296,9 @@ class ScanEngine(private val service: WindowStateTrackerService) {
 
                 Diag.log(
                     "INF",
-                    "pkg=$pkg fused=%.3f [S=%.3f H=%.3f C=%.3f] yolo=%.3f area=%.4f cnn=%.3f text=%.3f ocr=%s/%s ms=%d lvl=%d act=%s same=%s blocks=%d/%d"
+                    "pkg=$pkg strict=$strict revealing=%.3f sexy=%.3f hentai=%.3f picture=%.3f fused=%.3f [S=%.3f H=%.3f C=%.3f] yolo=%.3f area=%.4f cnn=%.3f text=%.3f ocr=%s/%s ms=%d lvl=%d act=%s same=%s blocks=%d/%d"
                         .format(
-                            score, soft, hard, crit, features.yoloConf, features.areaRatio, features.cnnScore, features.textFeature,
+                            features.yoloRevealing, features.styleSexy, features.styleHentai, features.pictureScore, score, soft, hard, crit, features.yoloConf, features.areaRatio, features.cnnScore, features.textFeature,
                             if (features.ocrRan) "run" else "-", if (features.ocrReused) "reuse" else "-",
                             inferMs, level, action.name.lowercase(), if (sameAsLast) "y" else "-", st.ejectCount, FlagTracker.EJECTS_TO_LOCK
                         )
@@ -317,7 +319,7 @@ class ScanEngine(private val service: WindowStateTrackerService) {
                     if (front == pkg || service.isNeverScanned(front)) continue
                     // Another app was opened: don't let it wait for the rest of this app's interval.
                     val watched = (apps[front]?.watchUntil ?: 0L) > DeviceClock.elapsedMs()
-                    if (watched || DeviceClock.elapsedMs() - cycleStart >= NEW_APP_GAP_MS) break
+                    if (watched || DeviceClock.elapsedMs() - cycleStart >= newAppGap) break
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -398,12 +400,14 @@ class ScanEngine(private val service: WindowStateTrackerService) {
 
     private val chatApps = ConcurrentHashMap<String, Boolean>()
 
+    private fun wordLimit(): Int = if (StrictMode.isOn(service)) StrictRules.WORD_LIMIT else EXPLICIT_WORD_LIMIT
+
     /** Returns true if [screen] holds a listed film or too many explicit words, and its app was sent home. */
     fun inspectText(screen: ScreenText): Boolean {
         if (screen.text.isBlank() || service.isNeverScanned(screen.pkg)) return false
         if (inspectMovie(screen)) return true
         val eval = keywords.evaluate(screen.text)
-        if (eval.explicitCount <= EXPLICIT_WORD_LIMIT) return false
+        if (eval.explicitCount <= wordLimit()) return false
         ejectForExplicitWords(screen.pkg, eval.matchedExplicitWords)
         return true
     }

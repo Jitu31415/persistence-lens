@@ -25,6 +25,13 @@ data class RawFrameFeatures(
     val ocrReused: Boolean = false,
     /** 32x64 luma signature of this frame; compare with [NsfwClassifier.sameFrame]. Null if not computed. */
     val sig: ByteArray? = null,
+    /** Underwear, swimwear or a bare belly. Used by strict mode only. */
+    val yoloRevealing: Float = 0f,
+    /** Filled in strict mode only, by [StyleClassifier]. */
+    val styleSexy: Float = 0f,
+    val styleHentai: Float = 0f,
+    /** The main model's score for the picture alone, when the screen shows one small. Strict mode only. */
+    val pictureScore: Float = 0f,
     // Shadow features: logged for offline analysis, not used in scoring.
     val yoloCovered: Float = 0f,
     val yoloBelly: Float = 0f,
@@ -42,6 +49,9 @@ class NsfwClassifier(private val context: Context) {
     private val cnnSession: OrtSession
     private val yoloDetector = YoloNsfwDetector(context)
     private val textOcr = TextOcr()
+
+    /** Loaded with the first strict scan, closed with the first normal one. */
+    private var style: StyleClassifier? = null
     private val keywords = KeywordScorer.fromAssets(context)
 
     // OCR change-gate state: signature of the last frame OCR actually ran on, and its result.
@@ -151,7 +161,8 @@ class NsfwClassifier(private val context: Context) {
         bitmap: Bitmap,
         uiText: String = "",
         forceOcr: Boolean = false,
-        ocrChangeGate: Boolean = true
+        ocrChangeGate: Boolean = true,
+        strict: Boolean = false
     ): RawFrameFeatures {
         val uiEval = keywords.evaluate(uiText)
 
@@ -160,6 +171,24 @@ class NsfwClassifier(private val context: Context) {
         val cnn = runFullFrameCnn(bitmap)
         val sig = if (ocrChangeGate) frameSignature(bitmap) else null
         val probs = lastCnnProbs
+        if (!strict) {
+            style?.close()
+            style = null
+        }
+        var look: StyleClassifier.Result? = null
+        var pictureScore = 0f
+        if (strict) {
+            val model = style ?: StyleClassifier(context).also { style = it }
+            look = model.classify(bitmap)
+            PictureFinder.find(bitmap)?.let { picture ->
+                try {
+                    pictureScore = runFullFrameCnn(picture)
+                    look = look?.max(model.classifyOnce(picture))
+                } finally {
+                    picture.recycle()
+                }
+            }
+        }
 
         // OCR trigger conditions (unchanged). The change gate below only removes redundant runs.
         val shouldRunOcr = forceOcr ||
@@ -216,6 +245,10 @@ class NsfwClassifier(private val context: Context) {
             ocrRan = ocrExecuted,
             ocrReused = ocrReused,
             sig = sig,
+            yoloRevealing = yolo.revealingConf,
+            styleSexy = look?.sexy ?: 0f,
+            styleHentai = look?.hentai ?: 0f,
+            pictureScore = pictureScore,
             yoloCovered = yolo.coveredConf,
             yoloBelly = yolo.bellyConf,
             yoloMaleChest = yolo.maleChestConf,
@@ -230,9 +263,10 @@ class NsfwClassifier(private val context: Context) {
     fun classifyScreen(
         bitmap: Bitmap,
         uiText: String = "",
-        forceOcr: Boolean = false
+        forceOcr: Boolean = false,
+        strict: Boolean = false
     ): Pair<Float, RawFrameFeatures> {
-        val f = extractFeatures(bitmap, uiText, forceOcr = forceOcr)
+        val f = extractFeatures(bitmap, uiText, forceOcr = forceOcr, strict = strict)
         val fused = weights.score(f.yoloConf, f.cnnScore, f.areaRatio, f.textFeature)
         Log.d(
             "InferenceMatrix",
@@ -273,13 +307,13 @@ class NsfwClassifier(private val context: Context) {
                 // forceOcr=false and no change gate: calibration must see the same OCR gating as inference
                 // (forceOcr = isUnsafe leaked the label into the text feature), and unrelated images must
                 // not reuse each other's cached OCR result.
-                val f = extractFeatures(bmp, forceOcr = false, ocrChangeGate = false)
+                val f = extractFeatures(bmp, forceOcr = false, ocrChangeGate = false, strict = true)
                 bmp.recycle()
                 samples.add(CalibrationSample(f.yoloConf, f.cnnScore, f.areaRatio, f.textFeature, isUnsafe))
                 Diag.log(
                     "CAL",
-                    "%s/%s yolo=%.3f area=%.4f cnn=%.3f text=%.3f ocr=%s"
-                        .format(folder, name, f.yoloConf, f.areaRatio, f.cnnScore, f.textFeature, f.ocrRan)
+                    "%s/%s yolo=%.3f area=%.4f cnn=%.3f text=%.3f ocr=%s revealing=%.3f sexy=%.3f hentai=%.3f picture=%.3f"
+                        .format(folder, name, f.yoloConf, f.areaRatio, f.cnnScore, f.textFeature, f.ocrRan, f.yoloRevealing, f.styleSexy, f.styleHentai, f.pictureScore)
                 )
                 DataLog.calibrationSample(folder, name, isUnsafe, f)
                 CalibrationProgress.update(CalProgress(running = true, done = done, total = total, phase = phaseImages))
@@ -392,6 +426,8 @@ class NsfwClassifier(private val context: Context) {
     fun close() {
         try { cnnSession.close() } catch (_: Exception) {}
         yoloDetector.close()
+        style?.close()
+        style = null
         textOcr.close()
     }
 }

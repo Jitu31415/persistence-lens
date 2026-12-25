@@ -119,16 +119,55 @@ class MovieTest {
             }
         }) { base ->
             val key = "0".repeat(32)
-            assertThrows(MovieListBuilder.StoppedException::class.java) { MovieListBuilder(key, part, base, { stop }).build() }
+            assertThrows(MovieListBuilder.StoppedException::class.java) { MovieListBuilder(key, part, listOf(base), { stop }).build() }
             stop = false
-            val list = MovieListBuilder(key, part, base).build()
+            val list = MovieListBuilder(key, part, listOf(base)).build()
             assertEquals(30, list.size)
             assertEquals("Film 2", list.first().titles.first())
             assertEquals("no film is asked for twice", 60, loads.get())
         }
         part.delete()
+        MovieListBuilder.idsFile(part).delete()
         withServer({ _, _ -> 401 to "{}" }) { base ->
-            assertThrows(MovieListBuilder.BadKeyException::class.java) { MovieListBuilder("x.y.z", part, base).build() }
+            assertThrows(MovieListBuilder.BadKeyException::class.java) { MovieListBuilder("x.y.z", part, listOf(base)).build() }
         }
+    }
+
+    @Test
+    fun survivesTimeoutsAndAnAddressThatNeverAnswers() {
+        val part = File.createTempFile("movies", ".part").apply { delete() }
+        val searches = AtomicInteger()
+        val slow = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        var broken = true
+        val answer = { path: String, q: Map<String, String> ->
+            when {
+                path.endsWith("/search/keyword") -> 200 to """{"results":[{"id":7,"name":"${q["query"]}"}]}"""
+                path.endsWith("/discover/movie") -> {
+                    searches.incrementAndGet()
+                    200 to """{"page":1,"total_pages":1,"results":[${(1..20).joinToString { """{"id":$it}""" }}]}"""
+                }
+                else -> {
+                    // Every film times out once, and film 20 always does until the network is back.
+                    if (slow.add(path) || broken && path.endsWith("/20")) Thread.sleep(1_200L)
+                    200 to film(adult = true).put("title", "Film ${path.substringAfterLast('/')}").toString()
+                }
+            }
+        }
+        ServerSocket(0, 50, InetAddress.getLoopbackAddress()).use { silent -> // accepts, but never answers
+            withServer(answer) { base ->
+                val bases = listOf("http://127.0.0.1:${silent.localPort}/3", base)
+                fun build() = MovieListBuilder("0".repeat(32), part, listOf(bases[1], bases[1]), timeoutMs = 400, firstWaitMs = 1L).build()
+                assertEquals("a dead address is left for the other one", 20,
+                    MovieListBuilder("0".repeat(32), File(part.path + "x"), bases, timeoutMs = 400, firstWaitMs = 1L).also { broken = false }.build().size)
+                broken = true
+                assertThrows(java.io.IOException::class.java) { build() }
+                assertEquals("the films that did arrive are kept", 19, part.readLines().size)
+                broken = false
+                val before = searches.get()
+                assertEquals(20, build().size)
+                assertEquals("the search isn't repeated", before, searches.get())
+            }
+        }
+        listOf(part, File(part.path + "x")).forEach { it.delete(); MovieListBuilder.idsFile(it).delete() }
     }
 }

@@ -109,7 +109,7 @@ object TurnOffGuard {
     private fun clearRequest(context: Context) {
         prefs(context).edit().removeRequest().commit()
         context.getSystemService(AlarmManager::class.java)?.cancel(alarmIntent(context))
-        context.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
+        cancelNotification(context, NOTIFICATION_ID)
     }
 
     /** Stores progress, announces the window and drops a missed one. Run every minute and by alarm. */
@@ -121,7 +121,7 @@ object TurnOffGuard {
             TurnOffLogic.Phase.READY -> if (!prefs(context).getBoolean(KEY_NOTIFIED, false)) {
                 prefs(context).edit().putBoolean(KEY_NOTIFIED, true).apply()
                 GuardEvents.add(EventKind.SYSTEM, "The 24-hour wait is over", "Retype your promise within 1 hour to turn protection off.")
-                notify(context, "The 24-hour wait is over", "Open the app and retype your promise within 1 hour.")
+                notify(context, NOTIFICATION_ID, "The 24-hour wait is over", "Open the app and retype your promise within 1 hour.")
             }
             TurnOffLogic.Phase.EXPIRED -> {
                 clearRequest(context)
@@ -189,7 +189,11 @@ object TurnOffGuard {
         )
     }
 
-    private fun notify(context: Context, title: String, text: String) {
+    fun cancelNotification(context: Context, id: Int) {
+        context.getSystemService(NotificationManager::class.java)?.cancel(id)
+    }
+
+    fun notify(context: Context, id: Int, title: String, text: String) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, "Turn-off requests", NotificationManager.IMPORTANCE_HIGH)
@@ -200,7 +204,7 @@ object TurnOffGuard {
         )
         try {
             manager.notify(
-                NOTIFICATION_ID,
+                id,
                 Notification.Builder(context, CHANNEL_ID)
                     .setContentTitle(title)
                     .setContentText(text)
@@ -218,5 +222,6 @@ class TurnOffAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         GuardEvents.init(context)
         TurnOffGuard.tick(context)
+        StrictMode.tick(context)
     }
 }

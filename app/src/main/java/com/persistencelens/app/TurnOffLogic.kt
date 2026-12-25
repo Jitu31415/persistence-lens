@@ -2,9 +2,13 @@ package com.persistencelens.app
 
 import java.text.Normalizer
 
-/** Pure rules for turning protection off: a 24-hour wait, then a promise retyped within one hour. */
+/**
+ * Pure rules for turning protection off: a 24-hour wait, then a promise retyped within one hour. Leaving strict
+ * mode uses the same timer with 12 hours.
+ */
 object TurnOffLogic {
     const val WAIT_MS = 24L * 60L * 60L * 1000L
+    const val STRICT_WAIT_MS = 12L * 60L * 60L * 1000L
     const val WINDOW_MS = 60L * 60L * 1000L
     const val MIN_PROMISE_CHARS = 60
 
@@ -28,17 +32,17 @@ object TurnOffLogic {
         return Request(r.countedMs + passed, nowElapsedMs, bootCount)
     }
 
-    fun phase(r: Request?): Phase = when {
+    fun phase(r: Request?, waitMs: Long = WAIT_MS): Phase = when {
         r == null -> Phase.IDLE
-        r.countedMs < WAIT_MS -> Phase.WAITING
-        r.countedMs < WAIT_MS + WINDOW_MS -> Phase.READY
+        r.countedMs < waitMs -> Phase.WAITING
+        r.countedMs < waitMs + WINDOW_MS -> Phase.READY
         else -> Phase.EXPIRED
     }
 
     /** Time until the current phase ends; 0 when there is nothing to wait for. */
-    fun remainingMs(r: Request?): Long = when (phase(r)) {
-        Phase.WAITING -> WAIT_MS - r!!.countedMs
-        Phase.READY -> WAIT_MS + WINDOW_MS - r!!.countedMs
+    fun remainingMs(r: Request?, waitMs: Long = WAIT_MS): Long = when (phase(r, waitMs)) {
+        Phase.WAITING -> waitMs - r!!.countedMs
+        Phase.READY -> waitMs + WINDOW_MS - r!!.countedMs
         else -> 0L
     }
 

@@ -15,10 +15,34 @@ object SettingsPages {
         dangerLabels: List<String>,
         isAdminDialog: Boolean
     ): Boolean {
-        fun shows(s: String) = s.isNotBlank() && texts.any { it.contains(s, ignoreCase = true) }
-        if (isOwnServicePage(texts, serviceLabel, shows(serviceDescription))) return true
-        return shows(appName) && (isAdminDialog || dangerLabels.any(::shows))
+        val scan = PageScan(appName, serviceLabel, serviceDescription, dangerLabels, isAdminDialog)
+        return texts.any(scan::add)
     }
+
+    /** The same check one text at a time, so reading a page can stop as soon as the answer is known. */
+    class PageScan(
+        private val appName: String,
+        private val serviceLabel: String,
+        private val serviceDescription: String,
+        private val dangerLabels: List<String>,
+        private val isAdminDialog: Boolean
+    ) {
+        private var namesApp = false
+        private var hasDanger = isAdminDialog
+
+        /** True once the texts so far belong to a guarded page. */
+        fun add(text: String): Boolean {
+            fun shows(s: String) = s.isNotBlank() && text.contains(s, ignoreCase = true)
+            if (isOwnServicePage(listOf(text), serviceLabel, shows(serviceDescription))) return true
+            namesApp = namesApp || shows(appName)
+            hasDanger = hasDanger || dangerLabels.any(::shows)
+            return namesApp && hasDanger
+        }
+    }
+
+    /** [texts] are those of a tapped row or the title of a page: naming the service there means its page opens. */
+    fun leadsToOwnService(texts: List<String>, serviceLabel: String): Boolean =
+        serviceLabel.isNotBlank() && texts.any { it.contains(serviceLabel, ignoreCase = true) }
 
     /**
      * [texts] are the on-screen texts that mention the service label. A list row shows the bare label;

@@ -47,7 +47,7 @@ fun MovieSection(now: Long) {
         when {
             state.running && state.total > 0 -> "Building the list: ${state.done} of ${state.total} films checked."
             state.running -> "Looking for films…"
-            error != null -> "The list couldn't be updated: $error."
+            error != null -> "The list couldn't be updated: $error. What was downloaded is kept; it goes on by itself on Wi-Fi."
             MovieList.size > 0 -> "${MovieList.size} films are blocked. List from ${DateFormat.getDateFormat(ctx).format(builtAt)}."
             hasKey -> "The list downloads on Wi-Fi."
             else -> "Blocks films that are rated for adults because of nudity, by title and year. It needs your own free TMDB key."

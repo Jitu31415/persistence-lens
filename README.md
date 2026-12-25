@@ -45,6 +45,25 @@ explicit words is sent home right away.
 
 It is tuned to avoid false alarms, so it does not catch everything.
 
+## Strict mode (optional)
+
+For religious use, or for anyone who would rather have a harmless screen closed now and then than miss
+something. Turn it on in the setup steps or under **Details**. It then:
+
+- flags at much lower scores, and also flags underwear, swimwear, other revealing clothes and drawn (hentai)
+  pictures, with a third model that normal mode doesn't use,
+- checks every 15 seconds, or every 8 while a video plays, and needs only two flags within a minute,
+- closes a page with three explicit words instead of six.
+
+On our 289 test images it flagged 151 of 155 explicit pictures by picture alone (normal mode: 101) and 1 of
+106 ordinary screens (normal mode: none). Wide pictures shown small on an upright phone are harder: 24 of 32
+(normal mode: 11). Expect a few wrong blocks a day; the exact number depends on what
+you use. It still can't catch everything, least of all something shown for only a few seconds, and it uses
+more battery.
+
+Once protection has started, leaving strict mode takes a 12-hour wait and then has to be confirmed within an
+hour. Normal protection stays on.
+
 ## Adult movies (optional)
 
 The app can also block films that are rated for adults because of nudity, by title and year. It builds its
@@ -65,6 +84,9 @@ The app only downloads the list. What is on your screen is never sent to TMDB.
 2. After the wait you have one hour to type your promise. Pasting doesn't count.
 3. The app switches off its accessibility service. You can then remove it from device admin apps and
    uninstall it.
+
+If you gave *Persistence Lens Guard* an accessibility shortcut (such as holding both volume keys), remove it
+before you start: Android would let it switch the app off without the wait.
 
 ## Updates
 
@@ -98,6 +120,8 @@ raise `versionCode` and `versionName` in `app/build.gradle.kts` and attach the A
 This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 - `yolo_640m.onnx` comes from [NudeNet](https://pypi.org/project/nudenet/) (AGPL-3.0).
+- `classes.onnx`, used by strict mode, is the MobileNet V2 model of
+  [nsfw_model](https://github.com/GantMan/nsfw_model) (MIT), converted to ONNX.
 - [ONNX Runtime](https://onnxruntime.ai) (MIT) and Google ML Kit text recognition.
 
 ## Acknowledgements

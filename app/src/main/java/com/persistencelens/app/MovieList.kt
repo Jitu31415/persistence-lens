@@ -26,6 +26,7 @@ object MovieList {
     private const val REFRESH_MS = 30L * DAY_MS
     private const val MAX_AGE_MS = 180L * DAY_MS
     private const val RETRY_MS = 60L * 60L * 1000L
+    private const val RETRY_NETWORK_MS = 5L * 60L * 1000L
 
     data class State(val running: Boolean = false, val done: Int = 0, val total: Int = 0, val error: String? = null)
 
@@ -41,6 +42,11 @@ object MovieList {
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private fun listFile(context: Context) = File(context.filesDir, "movies.tsv")
     private fun progressFile(context: Context) = File(context.filesDir, "movies.part")
+
+    private fun clearProgress(context: Context) {
+        progressFile(context).delete()
+        MovieListBuilder.idsFile(progressFile(context)).delete()
+    }
 
     fun hasKey(context: Context): Boolean = !prefs(context).getString(KEY_TOKEN, null).isNullOrBlank()
 
@@ -62,7 +68,7 @@ object MovieList {
         if (TurnOffGuard.isArmed(context)) return
         prefs(context).edit { clear() }
         listFile(context).delete()
-        progressFile(context).delete()
+        clearProgress(context)
         matcher = null
         _state.value = State()
     }
@@ -108,7 +114,8 @@ object MovieList {
         scope.launch {
             try {
                 // Answers kept from a build that was cut off long ago may be out of date.
-                progressFile(app).let { if (System.currentTimeMillis() - it.lastModified() > 7 * DAY_MS) it.delete() }
+                val started = MovieListBuilder.idsFile(progressFile(app)).lastModified()
+                if (System.currentTimeMillis() - started > 7 * DAY_MS) clearProgress(app)
                 val movies = MovieListBuilder(
                     key, progressFile(app),
                     shouldStop = { !hasKey(app) },
@@ -118,7 +125,7 @@ object MovieList {
                 val part = File(app.filesDir, "movies.new")
                 part.writeText(movies.withIndex().joinToString("\n") { MovieListBuilder.encode(it.index, it.value) })
                 if (!part.renameTo(listFile(app))) throw java.io.IOException("The list couldn't be saved")
-                progressFile(app).delete()
+                clearProgress(app)
                 prefs(app).edit { putLong(KEY_BUILT_AT, System.currentTimeMillis()) }
                 matcher = MovieMatcher(movies)
                 _state.value = State()
@@ -126,7 +133,11 @@ object MovieList {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Diag.log("MOV", "list failed: ${e::class.simpleName}: ${e.message}")
+                Diag.log("MOV", "list failed: ${e::class.simpleName}: ${e.message} (${e.cause})")
+                // A bad connection is often over soon, and the next try continues where this one stopped.
+                if (e !is MovieListBuilder.BadKeyException) {
+                    prefs(app).edit { putLong(KEY_TRIED_AT, System.currentTimeMillis() - RETRY_MS + RETRY_NETWORK_MS) }
+                }
                 _state.value = State(error = e.message ?: "The download failed")
             } finally {
                 busy.set(false)

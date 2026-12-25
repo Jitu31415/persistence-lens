@@ -152,6 +152,10 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, "Finish the setup steps first.", Toast.LENGTH_SHORT).show()
             return
         }
+        if (AccessibilityShortcut.isAssigned(this)) {
+            Toast.makeText(this, "Remove the accessibility shortcut first.", Toast.LENGTH_LONG).show()
+            return
+        }
         val needsNotificationPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         if (needsNotificationPermission) {

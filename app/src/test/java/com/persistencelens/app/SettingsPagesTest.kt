@@ -41,4 +41,22 @@ class SettingsPagesTest {
         assertFalse(guarded("Accessibility", label, "TalkBack"))
         assertFalse(guarded("All apps", "Persistence Lens", "Chrome"))
     }
+
+    @Test
+    fun aTapOrTitleThatNamesTheServiceIsEnough() {
+        assertTrue(SettingsPages.leadsToOwnService(listOf(label, "On"), label))
+        assertTrue(SettingsPages.leadsToOwnService(listOf("$label shortcut"), label))
+        assertFalse(SettingsPages.leadsToOwnService(listOf("Accessibility"), label))
+        assertFalse(SettingsPages.leadsToOwnService(listOf("Persistence Lens", "Autostart"), label))
+    }
+
+    @Test
+    fun findsTheServiceInAnAccessibilityShortcut() {
+        val pkg = "com.example.phase1"; val cls = "$pkg.WindowStateTrackerService"
+        assertTrue(AccessibilityShortcut.names("a.b/a.b.C:$pkg/$cls", pkg, cls))
+        assertTrue(AccessibilityShortcut.names("$pkg/.WindowStateTrackerService", pkg, cls))
+        assertFalse(AccessibilityShortcut.names("com.google.android.marvin.talkback/.TalkBackService", pkg, cls))
+        assertFalse(AccessibilityShortcut.names(null, pkg, cls))
+        assertFalse(AccessibilityShortcut.names("", pkg, cls))
+    }
 }

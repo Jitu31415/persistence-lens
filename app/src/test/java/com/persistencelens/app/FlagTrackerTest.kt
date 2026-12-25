@@ -70,4 +70,24 @@ class FlagTrackerTest {
         t.onResult(1, 700_000)
         assertEquals(Action.EJECT, t.onResult(1, 705_000))
     }
+
+    @Test
+    fun strictModeNeedsTwoFlagsWithinAMinute() {
+        assertEquals(Action.FLAGGED, t.onResult(1, 0, StrictRules.FLAGS_IN_WINDOW))
+        assertEquals(Action.CLEAR, t.onResult(-1, 5_000, StrictRules.FLAGS_IN_WINDOW))
+        assertEquals(Action.EJECT, t.onResult(1, 10_000, StrictRules.FLAGS_IN_WINDOW))
+    }
+
+    @Test
+    fun strictModeFlagsEachSignOnItsOwn() {
+        fun flagged(score: Float = 0f, picture: Float = 0f, revealing: Float = 0f, sexy: Float = 0f, hentai: Float = 0f, small: Float = 0f) =
+            StrictRules.isFlagged(score, picture, revealing, sexy, hentai, small)
+        assertFalse(flagged(score = 0.05f, picture = 0.15f, revealing = 0.2f, sexy = 0.1f, hentai = 0.3f, small = 0.55f))
+        assertTrue(flagged(score = 0.10f))
+        assertTrue(flagged(picture = 0.30f))
+        assertTrue(flagged(revealing = 0.45f))
+        assertTrue(flagged(sexy = 0.30f))
+        assertTrue(flagged(hentai = 0.50f))
+        assertTrue(flagged(small = 0.60f))
+    }
 }

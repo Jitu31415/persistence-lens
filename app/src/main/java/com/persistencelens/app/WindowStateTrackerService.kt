@@ -2,6 +2,8 @@ package com.persistencelens.app
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Handler
@@ -18,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -45,7 +48,8 @@ open class WindowStateTrackerService : AccessibilityService() {
     companion object {
         private const val TAG = "WindowStateTracker"
         private const val SYSTEM_UI = "com.android.systemui"
-        private const val SETTINGS = "com.android.settings"
+        const val SETTINGS = "com.android.settings"
+        const val ANDROID = "android"
         private const val LOOKUP_TTL_MS = 30_000L
         private const val MAX_NODES = 1500
         private const val MAX_LABEL = 40
@@ -105,6 +109,7 @@ open class WindowStateTrackerService : AccessibilityService() {
     }
 
     private var engine: ScanEngine? = null
+    private var settingsGuard: SettingsGuard? = null
     private var lastSnapAt = 0L
     private var lastTextScanAt = 0L
 
@@ -115,6 +120,7 @@ open class WindowStateTrackerService : AccessibilityService() {
     private val turnOffTick = object : Runnable {
         override fun run() {
             TurnOffGuard.tick(this@WindowStateTrackerService)
+            StrictMode.tick(this@WindowStateTrackerService)
             Updater.tick(this@WindowStateTrackerService)
             MovieList.tick(this@WindowStateTrackerService)
             handler.postDelayed(this, 60_000L)
@@ -132,6 +138,7 @@ open class WindowStateTrackerService : AccessibilityService() {
         instance = this
         Diag.init(this)
         GuardEvents.init(this)
+        settingsGuard = settingsGuard ?: SettingsGuard(this)
         MonitorWatch.onMonitoring(this)
         handler.post(turnOffTick)
         // Once started, protection comes back by itself after a restart or an app update.
@@ -151,7 +158,8 @@ open class WindowStateTrackerService : AccessibilityService() {
         engine?.stop()
         engine = null
         handler.removeCallbacks(turnOffTick)
-        handler.removeCallbacks(settingsRecheck)
+        settingsGuard?.close()
+        settingsGuard = null
         TurnOffGuard.onAccessibilityDestroyed(this)
         MonitorWatch.onServiceLost(this)
         scanExecutor.shutdownNow()
@@ -171,22 +179,27 @@ open class WindowStateTrackerService : AccessibilityService() {
             else -> all.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && !it.isInPictureInPictureMode }
                 .maxByOrNull { it.layer }
         }
-        val pkg = (window?.root ?: rootInActiveWindow)?.packageName?.toString().orEmpty()
+        var pkg = (window?.root ?: rootInActiveWindow)?.packageName?.toString().orEmpty()
+        if (window?.type == AccessibilityWindowInfo.TYPE_APPLICATION && isNeverScanned(pkg)) {
+            // In split screen the other app still has to be checked, whichever half was touched last.
+            all.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && !it.isInPictureInPictureMode && it.id != window.id }
+                .firstNotNullOfOrNull { w -> w.root?.packageName?.toString()?.takeIf { !isNeverScanned(it) } }?.let { pkg = it }
+        }
         lastForeground = pkg
         return pkg
     }
 
-    private fun isIme(pkg: String): Boolean = pkg.contains("inputmethod", ignoreCase = true) ||
-            pkg.contains("keyboard", ignoreCase = true) || (pkg.isNotEmpty() && pkg == defaultIme.get())
+    private fun isIme(pkg: String): Boolean = (pkg.isNotEmpty() && pkg == defaultIme.get()) ||
+            (pkg.contains("inputmethod", ignoreCase = true) || pkg.contains("keyboard", ignoreCase = true)) && !isUserInstalled(pkg)
 
     /** Home screens. Xiaomi's is called com.miui.home, so the name alone isn't enough to recognise one. */
-    private fun isHome(pkg: String): Boolean = pkg.contains("launcher", ignoreCase = true) ||
-            pkg == "com.miui.home" || (pkg.isNotEmpty() && pkg == defaultHome.get())
+    private fun isHome(pkg: String): Boolean = pkg == "com.miui.home" || (pkg.isNotEmpty() && pkg == defaultHome.get()) ||
+            pkg.contains("launcher", ignoreCase = true) && !isUserInstalled(pkg)
 
     /** Phone and in-call apps. They are never blocked, so calls and emergency calls always work. */
     private fun isCall(pkg: String): Boolean = pkg == "com.android.phone" || pkg == "com.android.server.telecom" ||
-            pkg.contains("dialer", ignoreCase = true) || pkg.contains("incallui", ignoreCase = true) ||
-            pkg.contains("emergency", ignoreCase = true) || (pkg.isNotEmpty() && pkg == defaultDialer.get())
+            (pkg.isNotEmpty() && pkg == defaultDialer.get()) ||
+            listOf("dialer", "incallui", "emergency").any { pkg.contains(it, ignoreCase = true) } && !isUserInstalled(pkg)
 
     fun isNeverScanned(pkg: String): Boolean =
         pkg.isEmpty() || pkg == packageName || pkg == SYSTEM_UI || isHome(pkg) || isCall(pkg) || isIme(pkg)
@@ -252,6 +265,11 @@ open class WindowStateTrackerService : AccessibilityService() {
     // --------------------------------------------------------------------------------------- events
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            // Without these, Android's window list stays out of date.
+            if (isSettingsGuarded()) settingsGuard?.onWindowsChanged()
+            return
+        }
         val pkg = event?.packageName?.toString() ?: return
         if (TurnOffGuard.isReleased(this) || pkg == packageName || pkg == SYSTEM_UI || isCall(pkg) || isIme(pkg)) return
         val active = ScanEngine.isActive
@@ -273,7 +291,9 @@ open class WindowStateTrackerService : AccessibilityService() {
         }
 
         // 3. Protection isn't running: bring the user back to this app. Deliberate, and includes the home screen.
-        if (!active && !DnsChecker.isConfiguringDns) {
+        //    A setup step may leave the app for a while, but once armed only for Settings.
+        val inSetup = DnsChecker.isConfiguringDns && (isGuardedPackage(pkg) || !TurnOffGuard.isArmed(this))
+        if (!active && !inSetup) {
             val isSetupPackage = pkg.contains("permission", ignoreCase = true) || pkg.contains("documentsui", ignoreCase = true)
             val now = DeviceClock.elapsedMs()
             if (!isSetupPackage && now - lastSnapAt > 1_000L && isInFront(event, pkg)) {
@@ -288,14 +308,11 @@ open class WindowStateTrackerService : AccessibilityService() {
 
         // 4. The app's own settings pages. Guarded from the first start until the turn-off steps are completed,
         //    even while protection is down; otherwise the 24-hour wait could be skipped.
-        if (isSettingsPackage(pkg) && TurnOffGuard.isArmed(this) && !isShadeOpen(event)) {
-            if (isGuardedPage(event)) {
-                leaveGuardedPage()
-                return
-            }
-            handler.removeCallbacks(settingsRecheck)
-            handler.postDelayed(settingsRecheck, 700L)
+        if (isGuardedPackage(pkg)) {
+            if (isSettingsGuarded()) settingsGuard?.onEvent(event)
+            return
         }
+        if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) return
 
         if (!active || isHome(pkg) || getSystemService(PowerManager::class.java)?.isInteractive == false) return
 
@@ -334,78 +351,26 @@ open class WindowStateTrackerService : AccessibilityService() {
     private fun isInFront(event: AccessibilityEvent, pkg: String): Boolean =
         event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || foregroundPackage() == pkg
 
-    /** A content event while the notification shade is open can come from a notification, not from a page. */
-    private fun isShadeOpen(event: AccessibilityEvent): Boolean =
-        event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && foregroundPackage() == SYSTEM_UI
-
     /** Only labels such as "New Incognito tab" count. Longer texts, like Chrome's own tips, just mention it. */
     private fun mentionsPrivateMode(event: AccessibilityEvent): Boolean =
         (event.text + event.contentDescription).any { label ->
             label != null && label.length <= MAX_LABEL && PRIVATE_LABELS.any { label.contains(it, ignoreCase = true) }
         }
 
-    /** This app's accessibility page, its app info (uninstall, force stop) and its device admin page. */
-    private fun isGuardedPage(event: AccessibilityEvent): Boolean {
-        val page = event.source?.window?.root ?: rootInActiveWindow
-        val texts = pageTexts(page) + event.text.filterNotNull().map { it.toString() } +
-                listOfNotNull(event.contentDescription?.toString())
-        return isGuardedPage(texts, event.className?.contains("DeviceAdminAdd", ignoreCase = true) == true)
-    }
+    /** Settings, the phone maker's security app and Android's own dialogs: everything that could switch this app off. */
+    fun isGuardedPackage(pkg: String): Boolean = pkg == ANDROID ||
+            (pkg.contains("settings", ignoreCase = true) || pkg.contains("security", ignoreCase = true)) && !isUserInstalled(pkg)
 
-    private fun isGuardedPage(texts: List<String>, isAdminDialog: Boolean): Boolean = SettingsPages.isGuarded(
-        texts = texts,
-        appName = getString(R.string.app_name),
-        serviceLabel = getString(R.string.window_state_label),
-        serviceDescription = getString(R.string.window_state_description),
-        dangerLabels = dangerLabels,
-        isAdminDialog = isAdminDialog
-    )
+    fun isSettingsGuarded(): Boolean = TurnOffGuard.isArmed(this) && !TurnOffGuard.isReleased(this)
 
-    /**
-     * All text on a page. Reads every node, because the search Android offers for this finds nothing on
-     * the newer Settings pages.
-     */
-    private fun pageTexts(root: AccessibilityNodeInfo?): List<String> {
-        val out = ArrayList<String>()
-        val queue = ArrayDeque<AccessibilityNodeInfo>()
-        root?.let { queue.addLast(it) }
-        var visited = 0
-        while (queue.isNotEmpty() && visited++ < MAX_NODES) {
-            val node = queue.removeFirst()
-            node.text?.let { out.add(it.toString()) }
-            node.contentDescription?.let { out.add(it.toString()) }
-            for (i in 0 until node.childCount) node.getChild(i)?.let { queue.addLast(it) }
+    private val userInstalled = ConcurrentHashMap<String, Boolean>()
+
+    /** Exemptions go by name, and anyone can put "launcher" in an app's name. Only the phone's own apps get them. */
+    private fun isUserInstalled(pkg: String): Boolean = userInstalled.getOrPut(pkg) {
+        try {
+            packageManager.getApplicationInfo(pkg, 0).flags and ApplicationInfo.FLAG_SYSTEM == 0
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
         }
-        return out
-    }
-
-    /** Buttons that only the dangerous pages have, in English and in the phone's own language. */
-    private val dangerLabels: List<String> by lazy {
-        val english = listOf("Force stop", "Uninstall", "Clear data", "Deactivate")
-        val local = try {
-            val res = packageManager.getResourcesForApplication(SETTINGS)
-            listOf("force_stop", "uninstall_text", "clear_user_data_text", "remove_device_admin")
-                .mapNotNull { name -> res.getIdentifier(name, "string", SETTINGS).takeIf { it != 0 }?.let(res::getString) }
-        } catch (_: Exception) {
-            emptyList()
-        }
-        (english + local).filter { it.isNotBlank() }.distinct()
-    }
-
-    /** Some pages fill in their content without telling, so look once more after the last event. */
-    private val settingsRecheck = Runnable {
-        val root = rootInActiveWindow ?: return@Runnable
-        if (isSettingsPackage(root.packageName?.toString().orEmpty()) && TurnOffGuard.isArmed(this) &&
-            !TurnOffGuard.isReleased(this) && isGuardedPage(pageTexts(root), false)
-        ) leaveGuardedPage()
-    }
-
-    private fun isSettingsPackage(pkg: String): Boolean =
-        pkg.contains("settings", ignoreCase = true) || pkg.contains("security", ignoreCase = true)
-
-    private fun leaveGuardedPage() {
-        Log.w(TAG, "Guarded settings page. Going home.")
-        Feedback.toast(this, "That setting is protected until you finish the turn-off steps.")
-        goHome()
     }
 }
