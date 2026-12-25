@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Persistence Lens</string>
+    <string name="window_state_label">Persistence Lens Guard</string>
+    <string name="window_state_description">Takes screenshots and reads the text on screen to find and block adult content. Everything is checked on this phone and screenshots are never saved. It also sees which app is open and protects this app\'s settings until you finish the turn-off steps.</string>
+</resources>

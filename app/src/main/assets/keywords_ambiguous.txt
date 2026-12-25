@@ -1,0 +1,31 @@
+# Ambiguous tier (weight 0.1): profanity and polysemous terms that occur constantly in SFW comics, chat,
+# medical and cooking text ("breast cancer", "chicken breast", "damn", "bloody", "erection" in construction).
+# Kept as a weak signal so they cannot trigger on their own. UTF-8, one term per line, '#' starts a comment.
+anal
+anus
+arse
+ass
+asshole
+bastard
+bitch
+bloody
+bollocks
+boner
+boob
+breast
+clitoris
+cock
+coon
+crap
+damn
+dick
+dickhead
+douche
+douchebag
+dyke
+erection
+fag
+faggot
+feck
+fetish
+
