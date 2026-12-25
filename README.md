@@ -24,7 +24,14 @@ You need Android 11 or newer on a 64-bit ARM phone (almost every phone since 201
       open the app's info page, tap the three dots, then *Allow restricted settings*.
 3. Tap **Start protection**. It starts again by itself after a restart.
 
-On Xiaomi, Redmi and POCO phones, also turn on *Autostart* for the app and set its battery saver to
+### Coming from Holy Eye
+
+Holy Eye is this app's old name. Install the new APK over it, without uninstalling: your permissions stay.
+Then open the app, write your promise and start protection.
+
+### Xiaomi, Redmi and POCO
+
+On these phones, also turn on *Autostart* for the app and set its battery saver to
 *No restrictions*, or the system may stop it.
 
 ## How it works
@@ -92,3 +99,7 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 - `yolo_640m.onnx` comes from [NudeNet](https://pypi.org/project/nudenet/) (AGPL-3.0).
 - [ONNX Runtime](https://onnxruntime.ai) (MIT) and Google ML Kit text recognition.
+
+## Acknowledgements
+
+Thanks to **Nawar Mukarrama**, the first tester of this app.

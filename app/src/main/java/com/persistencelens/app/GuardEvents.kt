@@ -150,7 +150,7 @@ object CalibrationProgress {
  *   calibration.tsv : one row per calibration image plus #meta lines
  *   scans.tsv       : one row per live scan (newest ~2 MB kept)
  * File names are the group tag for analysis: name calibration images like itemsong_001.jpg, bikini_004.jpg.
- * Pull with:  adb exec-out run-as com.persistencelens.app cat files/calibration.tsv > calibration.tsv
+ * Pull with:  adb exec-out run-as com.example.phase1 cat files/calibration.tsv > calibration.tsv
  */
 object DataLog {
     private const val MAX_SCAN_BYTES = 2_000_000L

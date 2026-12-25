@@ -165,12 +165,12 @@ object TurnOffGuard {
     }
 
     private fun isAccessibilityEnabled(context: Context): Boolean {
-        val own = ComponentName(context, WindowStateTrackerService::class.java)
+        val own = ComponentName(context, com.example.phase1.WindowStateTrackerService::class.java)
         return Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
             .orEmpty().split(':').any { ComponentName.unflattenFromString(it) == own }
     }
 
-    fun adminComponent(context: Context) = ComponentName(context, GuardAdminReceiver::class.java)
+    fun adminComponent(context: Context) = ComponentName(context, com.example.phase1.GuardAdminReceiver::class.java)
 
     fun isAdminActive(context: Context): Boolean =
         context.getSystemService(DevicePolicyManager::class.java)?.isAdminActive(adminComponent(context)) == true

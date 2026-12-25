@@ -20,7 +20,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.persistencelens.app"
+        // The id of Holy Eye, this app's old name. Changing it would make phones treat updates as a new app.
+        applicationId = "com.example.phase1"
         minSdk = 30
         targetSdk = 36
         versionCode = 5

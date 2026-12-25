@@ -2,13 +2,12 @@ package com.persistencelens.app
 
 import android.app.admin.DeviceAdminReceiver
 import android.app.admin.DevicePolicyManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.UserManager
 import android.util.Log
 
-class GuardAdminReceiver : DeviceAdminReceiver() {
+open class GuardAdminReceiver : DeviceAdminReceiver() {
 
     companion object {
         /**
@@ -27,7 +26,7 @@ class GuardAdminReceiver : DeviceAdminReceiver() {
                 Diag.log("DPM", "not Device Owner; DNS pin skipped")
                 return
             }
-            val admin = ComponentName(context, GuardAdminReceiver::class.java)
+            val admin = TurnOffGuard.adminComponent(context)
             try {
                 val host = DnsChecker.allowedHosts.first()
                 val rc = dpm.setGlobalPrivateDnsModeSpecifiedHost(admin, host)

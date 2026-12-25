@@ -40,7 +40,7 @@ data class ScreenText(val pkg: String, val lines: List<String> = emptyList(), va
 }
 
 /** Watches which app is open, takes the screenshots, and guards the app's own settings pages. */
-class WindowStateTrackerService : AccessibilityService() {
+open class WindowStateTrackerService : AccessibilityService() {
 
     companion object {
         private const val TAG = "WindowStateTracker"

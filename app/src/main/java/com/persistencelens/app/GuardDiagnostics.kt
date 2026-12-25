@@ -32,7 +32,7 @@ import java.util.Locale
 
 /**
  * In-process event bus. Every line goes to: (1) logcat, (2) a StateFlow the UI renders,
- * (3) filesDir/diag.log (size-capped; `adb exec-out run-as com.persistencelens.app cat files/diag.log`).
+ * (3) filesDir/diag.log (size-capped; `adb exec-out run-as com.example.phase1 cat files/diag.log`).
  */
 object Diag {
     private const val MAX_LINES = 400

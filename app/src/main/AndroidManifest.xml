@@ -32,7 +32,7 @@
         android:theme="@style/Theme.PersistenceLens">
 
         <service
-            android:name=".WindowStateTrackerService"
+            android:name="com.example.phase1.WindowStateTrackerService"
             android:label="@string/window_state_label"
             android:exported="true"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
@@ -62,7 +62,7 @@
         </receiver>
 
         <receiver
-            android:name=".GuardAdminReceiver"
+            android:name="com.example.phase1.GuardAdminReceiver"
             android:description="@string/app_name"
             android:label="@string/app_name"
             android:permission="android.permission.BIND_DEVICE_ADMIN"
@@ -80,12 +80,18 @@
             android:name=".MainActivity"
             android:launchMode="singleTask"
             android:exported="true"
-            android:theme="@style/Theme.PersistenceLens">
+            android:theme="@style/Theme.PersistenceLens" />
+
+        <!-- The old name keeps the icon where people put it on their home screen. -->
+        <activity-alias
+            android:name="com.example.phase1.MainActivity"
+            android:targetActivity=".MainActivity"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
     </application>
 </manifest>
