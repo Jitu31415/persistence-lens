@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Persistence Lens: free porn blocker for Android</title>
-<meta name="description" content="Free porn blocker for Android that checks the screen itself, in every app and in incognito mode. No root, nothing uploaded, and hard to switch off on impulse.">
+<meta name="description" content="Free porn blocker for Android that checks the screen itself: pictures, text and comics, in almost every app. Strict mode helps Muslims lower the gaze. No root.">
 <meta name="google-site-verification" content="Gw46Tfwjk_0z-Q3oyfoSBC1wdAXprwbqjsSvRIJsZFg">
 <link rel="canonical" href="https://jitu31415.github.io/persistence-lens/">
 <link rel="icon" href="icon.png">
@@ -40,6 +40,8 @@ nav a{padding:10px 0}
 .hero small{display:block;margin-top:12px;font-size:15px;color:#cfe5ee}
 .three{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(24px,4vw,56px)}
 .pale{background:var(--pale)}
+ul{margin:0 0 1em;padding-left:1.2em;max-width:66ch}
+.bars{display:grid;gap:18px;margin:24px 0;max-width:66ch}.bars div{display:grid;grid-template-columns:1fr auto;gap:4px 16px}.bars b{font-size:20px}.bars i{grid-column:1/-1;height:14px;background:var(--teal);border-radius:3px}.bars .top i{background:var(--sun)}
 ol{margin:0;padding-left:1.3em;max-width:66ch}li{margin-bottom:.7em}li::marker{font-weight:700}
 .two{display:grid;grid-template-columns:1fr 1.4fr;gap:clamp(20px,5vw,72px)}
 .dark{background:var(--navy);color:#fff}
@@ -47,12 +49,12 @@ ol{margin:0;padding-left:1.3em;max-width:66ch}li{margin-bottom:.7em}li::marker{f
 .faq p{margin:0}
 footer{background:var(--deep);color:#cfe5ee;font-size:15px}
 footer p{margin:0 0 .5em}
-@media(max-width:700px){nav b{flex-basis:100%}.hero,.two,.three,.faq{grid-template-columns:1fr}.hero svg{width:82%;margin:auto}}
+@media(max-width:700px){nav{gap:0 14px;font-size:15px}nav b{flex-basis:100%}.hero,.two,.three,.faq{grid-template-columns:1fr}.hero svg{width:82%;margin:auto}}
 </style>
 </head>
 <body>
 <header>
-<nav aria-label="Main"><b>Persistence Lens</b><a href="#how">How it works</a><a href="#install">Install</a><a href="#questions">Questions</a></nav>
+<nav aria-label="Main"><b>Persistence Lens</b><a href="#how">How it works</a><a href="#muslims">For Muslims</a><a href="#install">Install</a><a href="#questions">Questions</a></nav>
 <div class="band hero">
 <div>
 <h1>A porn blocker for Android that checks the screen</h1>
@@ -88,6 +90,39 @@ footer p{margin:0 0 .5em}
 <p>For religious use, or if you would rather have a harmless screen closed now and then than miss something. It checks more often and also flags revealing clothes and drawn pictures. Leaving it takes a 12-hour wait.</p>
 </div>
 </section>
+<section class="band two">
+<h2>It reads text and comics, not only photos</h2>
+<div>
+<p>Not everything explicit is a photo or a video. The app also checks the text on your screen, and it can read words inside a picture, such as a manga page or a screenshot of a story. In strict mode, a separate model looks for drawn pictures.</p>
+<p>The word list is in English for now, and color comics can be missed.</p>
+</div>
+</section>
+<section class="band dark two" id="tested">
+<h2>How well it works</h2>
+<div>
+<p>The developer has used the app for about six months, first under its old name, Holy Eye, and friends have used it too. Strict mode is newer. These are the results on 155 explicit test pictures:</p>
+<div class="bars">
+<div><span>NudeNet alone, an open detector</span><b>60%</b><i style="width:60%"></i></div>
+<div><span>Normal mode</span><b>65%</b><i style="width:65%"></i></div>
+<div class="top"><span>Strict mode</span><b>97%</b><i style="width:97%"></i></div>
+</div>
+<p>On 106 ordinary screens, normal mode made no mistakes and strict mode made one. The app's limits were chosen using these same pictures, so expect somewhat lower results in daily use.</p>
+<p>The app checks at intervals, so something open for only a few seconds can slip through.</p>
+</div>
+</section>
+<section class="band pale two" id="muslims">
+<h2>For Muslims: help with lowering the gaze</h2>
+<div>
+<p>The Qur'an tells believing men and women to lower their gaze (24:30-31). That is hard on a phone, where a picture can appear in any feed before you choose to look.</p>
+<ul>
+<li><b>More than explicit pictures.</b> Strict mode also closes screens with underwear, swimwear and other revealing clothes.</li>
+<li><b>Between you and Allah.</b> There is no account and nobody gets a report.</li>
+<li><b>Your promise can be your niyyah.</b> Write your intention in your own words and language. You type it again before protection can be turned off.</li>
+<li><b>Time for a weak moment to pass.</b> Leaving strict mode takes 12 hours, and turning protection off takes 24.</li>
+</ul>
+<p>It isn't made to detect uncovered hair, ordinary clothes or music, and it misses some pictures. It is a tool to help you, not a religious ruling, and no scholar has reviewed it.</p>
+</div>
+</section>
 <section class="band two" id="install">
 <h2>Install it</h2>
 <div>
@@ -102,9 +137,9 @@ footer p{margin:0 0 .5em}
 <section class="band dark" id="questions">
 <h2>Common questions</h2>
 <div class="faq">
-<div><h3>Does it need root or a computer?</h3><p>No. You install the APK and turn on the permissions on the phone.</p></div>
+<div><h3>Does it need root or a computer?</h3><p>No. A computer is only needed for the optional <a href="https://github.com/Jitu31415/persistence-lens#device-owner-optional-stronger-lock">Device Owner lock</a>, which makes the app harder to remove.</p></div>
 <div><h3>Does it work in incognito mode?</h3><p>Yes. When a browser hides its private tabs from screenshots, the app can't check them, so it sends the browser to the home screen.</p></div>
-<div><h3>Does it catch everything?</h3><p>No. Normal mode is tuned to avoid false alarms. Strict mode catches more but also makes more mistakes.</p></div>
+<div><h3>Does it catch everything?</h3><p>No. Normal mode is tuned to avoid false alarms. Strict mode catches more but also makes more mistakes. Someone determined can still get around it.</p></div>
 <div><h3>Is it a parental control app?</h3><p>It is made for self-control on your own phone. It has no parent account, reports or remote control.</p></div>
 <div><h3>How do I uninstall it?</h3><p>Ask to turn protection off in the app, wait 24 hours, then type your promise within an hour. After that you can remove it like any other app, once it is off the device admin list.</p></div>
 <div><h3>Why isn't it on Google Play?</h3><p>Google Play doesn't allow a self-control app to make itself hard to uninstall, and that is a main part of this one.</p></div>
