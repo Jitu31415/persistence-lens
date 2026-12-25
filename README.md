@@ -9,11 +9,26 @@ players, and it is hard to switch off on impulse.
 **[Download the APK](https://github.com/Jitu31415/persistence-lens/releases/latest/download/persistence-lens.apk)**
 (about 157 MB, Android 11 or newer, no root)
 
-- **Works everywhere:** browsers, social apps, galleries and full-screen video.
+- **Works in almost every app:** browsers, social apps, galleries and full-screen video. You don't have to pick them.
+- **More than photos:** it also checks explicit text, words inside pictures and, in strict mode, drawn pictures.
 - **Private:** screenshots are checked on the phone and are never saved or uploaded.
 - **Hard to bypass:** turning it off takes a 24-hour wait and typing a promise you wrote yourself.
-- **Strict mode:** an optional, more sensitive setting, for example for religious use.
+- **Strict mode:** an optional, more sensitive setting, for example to help with
+  [lowering the gaze](#for-muslims-help-with-lowering-the-gaze).
+- **Easy to set up:** no root and no computer.
 - **Calls are never blocked.**
+
+## How it differs from a website blocker
+
+| | Website blocker | Persistence Lens |
+| --- | --- | --- |
+| Looks at | The address of a site | What is on the screen |
+| Social apps, chats, galleries | Can't tell one post or picture from another | Checked like everything else |
+| A new or unlisted site | Missed until it is on the list | Checked like everything else |
+| Text and comics | Only if the whole site is listed | Checked, in English |
+| Speed | Blocks before the page opens | Blocks after it has seen the page |
+
+The two work well together, so the setup also turns on a family-safe DNS.
 
 ## Install
 
@@ -48,7 +63,44 @@ One flag never blocks anything. The app on screen is sent home after two flags i
 a minute. A second confirmed block within 10 minutes locks that app for 10 minutes. A page with many
 explicit words is sent home right away.
 
-It is tuned to avoid false alarms, so it does not catch everything.
+### Text, comics and drawn pictures
+
+Not everything explicit is a photo or a video. The app also checks:
+
+- **Text on the screen**, in web pages, stories and most apps.
+- **Text inside pictures**, such as manga pages or a screenshot of a story. The app reads it when a page looks like
+  a black-and-white comic or holds a lot of text, or when something else on the screen looks suspicious. Color
+  comics can be missed.
+- **Drawn pictures**, with a separate model, in [strict mode](#strict-mode-optional) only.
+
+The word list is in English for now, so explicit text in other languages is mostly missed.
+
+### How well it works
+
+**In real use:** the developer has used the app on their own phone for about six months, first under its old name,
+Holy Eye, and friends have used it too. The normal limit was set from that use: ordinary Messenger and Facebook
+screens scored up to 0.22, so normal mode only flags from 0.30. Strict mode is newer and has had much less real use.
+
+**On test images:** we tested 155 explicit pictures and 106 ordinary screens, one at a time and without using any
+text. NudeNet is an open detector that some similar apps rely on alone. This app combines it with a second model,
+and a third in strict mode.
+
+| | Explicit pictures flagged | Ordinary screens flagged by mistake |
+| --- | --- | --- |
+| NudeNet alone | 93 of 155 (60%) | 0 of 106 |
+| Normal mode | 101 of 155 (65%) | 0 of 106 |
+| Strict mode | 151 of 155 (97%) | 1 of 106 |
+
+We chose the app's limits using these same images, so expect somewhat lower results in daily use. For NudeNet we
+counted any exposed intimate part scored above 0.45. Text and drawn pictures were not measured separately.
+
+### Known limits
+
+- **Short views can slip through.** The app checks at intervals and wants to see something twice. We estimate that
+  something open for only 10 seconds is blocked about 1 time in 10 in normal mode and 1 in 3 in strict mode. At 20
+  seconds it is about 1 in 3, and nearly always in strict mode.
+- **It makes mistakes.** Normal mode is tuned to avoid false alarms, so it misses more. Strict mode is the reverse.
+- **It is a help, not a wall.** It gives you time to change your mind. Someone determined can still get around it.
 
 ## Strict mode (optional)
 
@@ -60,14 +112,32 @@ something. Turn it on in the setup steps or under **Details**. It then:
 - checks every 15 seconds, or every 8 while a video plays, and needs only two flags within a minute,
 - closes a page with three explicit words instead of six.
 
-On our 289 test images it flagged 151 of 155 explicit pictures by picture alone (normal mode: 101) and 1 of
-106 ordinary screens (normal mode: none). Wide pictures shown small on an upright phone are harder: 24 of 32
-(normal mode: 11). Expect a few wrong blocks a day; the exact number depends on what
-you use. It still can't catch everything, least of all something shown for only a few seconds, and it uses
-more battery.
+In [our tests](#how-well-it-works) it flagged 151 of 155 explicit pictures (normal mode: 101). Wide pictures shown
+small on an upright phone are harder: 24 of 32 (normal mode: 11). Expect a few wrong blocks a day; the exact number
+depends on what you use. It still can't catch everything, least of all something shown for only a few seconds, and
+it uses more battery.
 
 Once protection has started, leaving strict mode takes a 12-hour wait and then has to be confirmed within an
 hour. Normal protection stays on.
+
+### For Muslims: help with lowering the gaze
+
+The Qur'an tells believing men and women to lower their gaze (24:30-31). That is hard on a phone, where a picture
+can appear in any feed before you choose to look. Strict mode is there to help:
+
+- **It covers more than explicit pictures.** It also closes screens with underwear, swimwear and other revealing
+  clothes, in social apps and videos as well as browsers.
+- **It stays between you and Allah.** There is no account and nobody gets a report. Your screen is checked on
+  the phone and never uploaded.
+- **Your promise can be your niyyah.** Write your intention in your own words and language. You have to type it
+  again before protection can be turned off.
+- **It gives a weak moment time to pass.** Leaving strict mode takes 12 hours, and turning protection off takes 24.
+
+To use it, choose strict mode in the setup steps, or later under **Details**.
+
+**What it doesn't do:** it isn't made to detect uncovered hair, ordinary clothes or music, and it misses some
+pictures: it flagged 19 of 27 test frames of dancers in revealing clothes. It is a tool to help you, not a
+religious ruling, and no scholar has reviewed it.
 
 ## Device Owner (optional, stronger lock)
 
@@ -104,9 +174,9 @@ own list from [TMDB](https://www.themoviedb.org) and refreshes it once a month o
 1. Create a free account on TMDB and request an API key for personal use under **Settings > API**.
 2. Paste the key in the app under **Adult movies**. The key stays on your phone.
 
-A film is on the list when it has an adult rating (such as 18 or NC-17) and TMDB names nudity or sexual content as the
-reason or as a tag. Films rated 18 only for violence are left alone. TMDB's data has gaps, so some films will
-be missing. Chat and social apps, and pages that only list or suggest a film, are not blocked for a title.
+A film is on the list when it has an adult rating (such as 18 or NC-17) and TMDB names nudity or sexual content
+as the reason or as a tag. Films rated 18 only for violence are left alone. TMDB's data has gaps, so some films
+will be missing. Chat and social apps, and pages that only list or suggest a film, are not blocked for a title.
 
 The app only downloads the list. What is on your screen is never sent to TMDB.
 
@@ -126,8 +196,7 @@ check them, so it sends the browser to the home screen.
 **Can I use it as a parental control app?** It is made for self-control on your own phone. It has no parent
 account, reports or remote control.
 
-**Does it catch everything?** No. Normal mode is tuned to avoid false alarms, and strict mode catches more but
-also makes more mistakes.
+**Does it catch everything?** No. See the [known limits](#known-limits).
 
 **Why isn't it on Google Play?** Google Play doesn't allow a self-control app to make itself hard to uninstall,
 and that is a main part of this one.
@@ -165,7 +234,8 @@ Open the project in Android Studio, or run `./gradlew assembleDebug`.
 For a signed release, create `keystore.properties` in the project folder with `storeFile`,
 `storePassword`, `keyAlias` and `keyPassword`, then run `./gradlew assembleRelease`. To publish an update,
 raise `versionCode` and `versionName` in `app/build.gradle.kts` and attach the APK, named
-`persistence-lens.apk`, to a release whose tag is the version, such as `v4.1`. Always sign with the same key, or phones will refuse the update.
+`persistence-lens.apk`, to a release whose tag is the version, such as `v4.1`. Always sign with the same key, or
+phones will refuse the update.
 
 ## Credits
 
