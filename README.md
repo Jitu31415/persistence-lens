@@ -34,6 +34,9 @@ The two work well together, so the setup also turns on a family-safe DNS.
 
 You need Android 11 or newer on a 64-bit ARM phone (almost every phone since 2017).
 
+**বাংলায় সেটআপ ভিডিও:** [watch the setup video in Bangla](https://jitu31415.github.io/persistence-lens/#video)
+(2 min 44 s, 6.6 MB, with music and no speech). It shows every step below on a Google Pixel, so menus on other phones can look different.
+
 1. Download the APK from the [latest release](../../releases/latest) and open it. Android asks you to
    allow installs from your browser or file manager.
 2. Open Persistence Lens and follow the steps:
