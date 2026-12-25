@@ -72,5 +72,5 @@ raise `versionCode` and `versionName` in `app/build.gradle.kts` and attach the A
 
 ## Credits
 
-- `yolo_640m.onnx` comes from [NudeNet](https://github.com/notAI-tech/NudeNet) (AGPL-3.0).
+- `yolo_640m.onnx` comes from [NudeNet](https://pypi.org/project/nudenet/) (AGPL-3.0).
 - [ONNX Runtime](https://onnxruntime.ai) (MIT) and Google ML Kit text recognition.
