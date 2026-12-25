@@ -221,6 +221,8 @@ private fun SetupScreen(
             )
         }
 
+        SectionCard("Adult movies (optional)") { MovieSection(now) }
+
         Button(
             onClick = onStart,
             enabled = ready && !cal.running,
@@ -505,6 +507,8 @@ private fun DetailsTab(now: Long, dns: DnsCheckResult, showDiag: Boolean, onShow
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+
+        SectionCard("Adult movies") { MovieSection(now) }
 
         SectionCard("Updates") { UpdateSection(now) }
 

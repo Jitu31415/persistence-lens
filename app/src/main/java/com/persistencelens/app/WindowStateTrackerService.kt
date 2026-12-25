@@ -34,7 +34,10 @@ class Capture(val bitmap: Bitmap?, val errorCode: Int = 0) {
 }
 
 /** Text visible in the active window and the app it belongs to. */
-data class ScreenText(val pkg: String, val text: String)
+/** [lines] are the separate texts on screen, [pageTitle] is the title of the web page if one is open. */
+data class ScreenText(val pkg: String, val lines: List<String> = emptyList(), val pageTitle: String = "") {
+    val text: String = lines.joinToString("\n")
+}
 
 /** Watches which app is open, takes the screenshots, and guards the app's own settings pages. */
 class WindowStateTrackerService : AccessibilityService() {
@@ -45,6 +48,8 @@ class WindowStateTrackerService : AccessibilityService() {
         private const val SETTINGS = "com.android.settings"
         private const val LOOKUP_TTL_MS = 30_000L
         private const val MAX_NODES = 1500
+        private const val MAX_LABEL = 40
+        private val PRIVATE_LABELS = listOf("incognito", "private browsing", "private tab", "inprivate", "secret mode")
 
         private val BROWSER_HINTS = listOf(
             "chrome", "firefox", "mozilla", "browser", "brave", "opera", "duckduckgo", "emmx", "vivaldi", "yandex", "ucmobile"
@@ -111,6 +116,7 @@ class WindowStateTrackerService : AccessibilityService() {
         override fun run() {
             TurnOffGuard.tick(this@WindowStateTrackerService)
             Updater.tick(this@WindowStateTrackerService)
+            MovieList.tick(this@WindowStateTrackerService)
             handler.postDelayed(this, 60_000L)
         }
     }
@@ -129,6 +135,7 @@ class WindowStateTrackerService : AccessibilityService() {
         MonitorWatch.onMonitoring(this)
         handler.post(turnOffTick)
         // Once started, protection comes back by itself after a restart or an app update.
+        MovieList.load(this)
         if (TurnOffGuard.isArmed(this)) startEngine()
     }
 
@@ -186,10 +193,11 @@ class WindowStateTrackerService : AccessibilityService() {
 
     @Suppress("DEPRECATION")
     fun collectVisibleText(): ScreenText {
-        val root = rootInActiveWindow ?: return ScreenText("", "")
+        val root = rootInActiveWindow ?: return ScreenText("")
         val pkg = root.packageName?.toString().orEmpty()
-        if (isNeverScanned(pkg)) return ScreenText(pkg, "")
-        val out = StringBuilder()
+        if (isNeverScanned(pkg)) return ScreenText(pkg)
+        val lines = ArrayList<String>()
+        var pageTitle = ""
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.addLast(root)
         var visited = 0
@@ -199,14 +207,15 @@ class WindowStateTrackerService : AccessibilityService() {
             val node = queue.removeFirst()
             visited++
             if (node.isVisibleToUser && !node.isPassword) {
-                node.text?.let { out.append(it).append('\n') }
-                node.contentDescription?.let { out.append(it).append('\n') }
+                node.text?.let { lines.add(it.toString()) }
+                node.contentDescription?.let { lines.add(it.toString()) }
+                if (pageTitle.isEmpty() && node.className == "android.webkit.WebView") pageTitle = (node.text ?: node.contentDescription)?.toString().orEmpty()
                 for (i in 0 until node.childCount) node.getChild(i)?.let { queue.addLast(it) }
             }
             if (recycle) node.recycle()
         }
         if (recycle) queue.forEach { it.recycle() }
-        return ScreenText(pkg, out.toString())
+        return ScreenText(pkg, lines, pageTitle)
     }
 
     // -------------------------------------------------------------------------------------- actions
@@ -291,7 +300,7 @@ class WindowStateTrackerService : AccessibilityService() {
         if (!active || isHome(pkg) || getSystemService(PowerManager::class.java)?.isInteractive == false) return
 
         // 5. Private browsing.
-        if (isBrowserPackage(pkg) && mentionsPrivateMode(eventText(event)) && isInFront(event, pkg)) {
+        if (isBrowserPackage(pkg) && mentionsPrivateMode(event) && isInFront(event, pkg)) {
             GuardEvents.add(EventKind.EJECTED, "Private browsing blocked", "Sent ${GuardEvents.appLabel(this, pkg)} to the home screen.")
             Feedback.toast(this, "Private browsing isn't allowed while Persistence Lens is active.")
             goHome()
@@ -329,11 +338,11 @@ class WindowStateTrackerService : AccessibilityService() {
     private fun isShadeOpen(event: AccessibilityEvent): Boolean =
         event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && foregroundPackage() == SYSTEM_UI
 
-    private fun eventText(event: AccessibilityEvent): String =
-        "${event.text.joinToString(" ")} ${event.contentDescription ?: ""}".lowercase()
-
-    private fun mentionsPrivateMode(text: String): Boolean =
-        listOf("incognito", "private browsing", "private tab", "inprivate", "secret mode").any { it in text }
+    /** Only labels such as "New Incognito tab" count. Longer texts, like Chrome's own tips, just mention it. */
+    private fun mentionsPrivateMode(event: AccessibilityEvent): Boolean =
+        (event.text + event.contentDescription).any { label ->
+            label != null && label.length <= MAX_LABEL && PRIVATE_LABELS.any { label.contains(it, ignoreCase = true) }
+        }
 
     /** This app's accessibility page, its app info (uninstall, force stop) and its device admin page. */
     private fun isGuardedPage(event: AccessibilityEvent): Boolean {

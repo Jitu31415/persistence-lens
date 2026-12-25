@@ -8,6 +8,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.media.AudioManager
 import android.os.PowerManager
@@ -23,6 +25,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.coroutineContext
 import kotlin.coroutines.resume
 
@@ -49,6 +52,11 @@ class ScanEngine(private val service: WindowStateTrackerService) {
         private const val LOCK_MS = 600_000L
         private const val EXPLICIT_WORD_LIMIT = 5
         private const val MAX_FAILED_CAPTURES = 6
+        private val CHAT_HINTS = listOf(
+            "messag", "messenger", "mms", "whatsapp", "facebook", "instagram", "telegram", "twitter", "discord", "snapchat", "viber", "com.imo.", "signal", "android.gm", "mail"
+        )
+        private const val MOVIE_RECHECK_MS = 2_000L
+        private const val MOVIE_CONFIRM_WINDOW_MS = 20_000L
     }
 
     private val job = SupervisorJob()
@@ -164,7 +172,7 @@ class ScanEngine(private val service: WindowStateTrackerService) {
 
                 val screen = service.collectVisibleText()
                 if (inspectText(screen)) {
-                    Diag.log("INF", "pkg=${screen.pkg} UI text exceeded explicit-word limit -> ejected")
+                    Diag.log("INF", "pkg=${screen.pkg} blocked by the text on screen -> ejected")
                     delay(15_000L)
                     continue
                 }
@@ -351,9 +359,49 @@ class ScanEngine(private val service: WindowStateTrackerService) {
         if (service.foregroundPackage() == pkg) service.goHome()
     }
 
-    /** Returns true if [screen] holds too many explicit words and its app was sent home. */
+    private data class MovieSighting(val pkg: String, val title: String, val at: Long)
+
+    @Volatile
+    private var movieSeen: MovieSighting? = null
+
+    /** Sends the app home when a film from the list is still on screen at a second look. */
+    private fun inspectMovie(screen: ScreenText): Boolean {
+        if (isChatApp(screen.pkg)) return false
+        val title = MovieList.find(screen) ?: return false
+        val now = DeviceClock.elapsedMs()
+        val before = movieSeen?.takeIf { it.pkg == screen.pkg && it.title == title && now - it.at <= MOVIE_CONFIRM_WINDOW_MS }
+        if (before == null) {
+            movieSeen = MovieSighting(screen.pkg, title, now)
+            scope.launch {
+                delay(MOVIE_RECHECK_MS)
+                inspectText(service.collectVisibleText())
+            }
+            return false
+        }
+        if (now - before.at < MOVIE_RECHECK_MS - 200L || service.foregroundPackage() != screen.pkg) return false
+        movieSeen = null
+        val name = GuardEvents.appLabel(service, screen.pkg)
+        GuardEvents.add(EventKind.EJECTED, "Adult movie blocked in $name", "“$title” is rated for adults because of nudity.")
+        Feedback.toast(service, "Persistence Lens: adult movie blocked in $name")
+        service.goHome()
+        return true
+    }
+
+    /** People mention films in chats and posts; that isn't watching them. The picture check still runs there. */
+    private fun isChatApp(pkg: String): Boolean = chatApps.getOrPut(pkg) {
+        CHAT_HINTS.any { pkg.contains(it, ignoreCase = true) } || try {
+            service.packageManager.getApplicationInfo(pkg, 0).category == ApplicationInfo.CATEGORY_SOCIAL
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
+    }
+
+    private val chatApps = ConcurrentHashMap<String, Boolean>()
+
+    /** Returns true if [screen] holds a listed film or too many explicit words, and its app was sent home. */
     fun inspectText(screen: ScreenText): Boolean {
         if (screen.text.isBlank() || service.isNeverScanned(screen.pkg)) return false
+        if (inspectMovie(screen)) return true
         val eval = keywords.evaluate(screen.text)
         if (eval.explicitCount <= EXPLICIT_WORD_LIMIT) return false
         ejectForExplicitWords(screen.pkg, eval.matchedExplicitWords)

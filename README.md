@@ -38,6 +38,20 @@ explicit words is sent home right away.
 
 It is tuned to avoid false alarms, so it does not catch everything.
 
+## Adult movies (optional)
+
+The app can also block films that are rated for adults because of nudity, by title and year. It builds its
+own list from [TMDB](https://www.themoviedb.org) and refreshes it once a month on Wi-Fi.
+
+1. Create a free account on TMDB and request an API key for personal use under **Settings > API**.
+2. Paste the key in the app under **Adult movies**. The key stays on your phone.
+
+A film is on the list when it has an adult rating (such as 18 or NC-17) and TMDB names nudity or sex as the
+reason or as a tag. Films rated 18 only for violence are left alone. TMDB's data has gaps, so some films will
+be missing. Chat and social apps, and pages that only list or suggest a film, are not blocked for a title.
+
+The app only downloads the list. What is on your screen is never sent to TMDB.
+
 ## Turn it off or uninstall
 
 1. Open the app, go to the turn-off card and ask to turn protection off. A 24-hour wait starts.
@@ -57,7 +71,7 @@ don't allow it, you confirm each update yourself.
 | --- | --- |
 | Accessibility | Sees which app is open, reads the text on screen, takes the screenshots |
 | Device admin | Stops the app from being uninstalled on impulse |
-| Internet | Checks the safe DNS and looks for updates |
+| Internet | Checks the safe DNS, looks for updates, downloads the film list |
 | Install apps | Installs its own updates |
 | Notifications | Shows the status and tells you when monitoring stops |
 
@@ -71,6 +85,10 @@ raise `versionCode` and `versionName` in `app/build.gradle.kts` and attach the A
 `persistence-lens.apk`, to a release whose tag is the version, such as `v4.1`. Always sign with the same key, or phones will refuse the update.
 
 ## Credits
+
+<img src="https://www.themoviedb.org/assets/v4/logos/v2/blue_square_1-5bdc75aaebeb75dc7ae79426ddd9be3b2be1e342510f8202baf6bffa71d7f5c4.svg" alt="TMDB" width="90">
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 - `yolo_640m.onnx` comes from [NudeNet](https://pypi.org/project/nudenet/) (AGPL-3.0).
 - [ONNX Runtime](https://onnxruntime.ai) (MIT) and Google ML Kit text recognition.
