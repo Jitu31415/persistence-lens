@@ -1,13 +1,18 @@
 <p align="center"><img src="app/src/main/ic_launcher-playstore.png" width="128" alt="Persistence Lens logo"></p>
 
-# Persistence Lens
+# Persistence Lens: porn blocker for Android
 
-An Android app that blocks adult content on your own phone, in every app. It looks at what is on the
-screen, not at a list of websites, and it is hard to switch off on impulse.
+A free app that blocks adult content on your own Android phone. Most blockers use a list of websites.
+Persistence Lens looks at what is on the screen, so it also works inside social apps, galleries and video
+players, and it is hard to switch off on impulse.
+
+**[Download the APK](https://github.com/Jitu31415/persistence-lens/releases/latest/download/persistence-lens.apk)**
+(about 157 MB, Android 11 or newer, no root)
 
 - **Works everywhere:** browsers, social apps, galleries and full-screen video.
 - **Private:** screenshots are checked on the phone and are never saved or uploaded.
 - **Hard to bypass:** turning it off takes a 24-hour wait and typing a promise you wrote yourself.
+- **Strict mode:** an optional, more sensitive setting, for example for religious use.
 - **Calls are never blocked.**
 
 ## Install
@@ -64,6 +69,33 @@ more battery.
 Once protection has started, leaving strict mode takes a 12-hour wait and then has to be confirmed within an
 hour. Normal protection stays on.
 
+## Device Owner (optional, stronger lock)
+
+As Device Owner, Android itself refuses to uninstall the app, even in safe mode. Most people don't need this. It
+takes a computer with [adb](https://developer.android.com/tools/releases/platform-tools).
+
+**Before you start:** the only normal way out is inside the app, after the 24-hour wait and your promise. If you
+forget the promise, you may have to factory reset the phone, which erases it. Back up first.
+
+1. Install Persistence Lens and open it once.
+2. Remove every account from the phone (**Settings > Passwords & accounts**, or a similar name), including Google.
+   Android refuses the next steps while there are accounts. You can add them back afterwards.
+3. Turn on **USB debugging** in the developer options and connect the phone to the computer.
+4. Run:
+
+   ```
+   adb shell dpm set-device-owner com.example.phase1/.GuardAdminReceiver
+   ```
+
+   It should answer `Success: Device owner set to package com.example.phase1`.
+5. Turn USB debugging off again, add your accounts back, and follow the normal setup steps in the app.
+
+It protects the app from being removed, not the blocking itself: in safe mode Android doesn't run installed
+apps, so nothing is blocked until you restart normally.
+
+**To undo it:** turn protection off [as described below](#turn-it-off-or-uninstall), then tap
+**Release device owner** in the app. After that you can uninstall it.
+
 ## Adult movies (optional)
 
 The app can also block films that are rated for adults because of nudity, by title and year. It builds its
@@ -72,18 +104,40 @@ own list from [TMDB](https://www.themoviedb.org) and refreshes it once a month o
 1. Create a free account on TMDB and request an API key for personal use under **Settings > API**.
 2. Paste the key in the app under **Adult movies**. The key stays on your phone.
 
-A film is on the list when it has an adult rating (such as 18 or NC-17) and TMDB names nudity or sex as the
+A film is on the list when it has an adult rating (such as 18 or NC-17) and TMDB names nudity or sexual content as the
 reason or as a tag. Films rated 18 only for violence are left alone. TMDB's data has gaps, so some films will
 be missing. Chat and social apps, and pages that only list or suggest a film, are not blocked for a title.
 
 The app only downloads the list. What is on your screen is never sent to TMDB.
+
+## Common questions
+
+**Does it need root or a computer?** No. You install the APK and turn on the permissions on the phone. A computer
+is only needed for the optional [Device Owner](#device-owner-optional-stronger-lock) lock.
+
+**Is it a website blocker?** Partly. The setup sets a family-safe DNS that blocks known adult websites. The app
+itself checks the screen, so it doesn't depend on a list of sites.
+
+**Are my screenshots sent anywhere?** No. They are checked on the phone and never saved or uploaded.
+
+**Does it work in incognito mode?** Yes. When a browser hides its private tabs from screenshots, the app can't
+check them, so it sends the browser to the home screen.
+
+**Can I use it as a parental control app?** It is made for self-control on your own phone. It has no parent
+account, reports or remote control.
+
+**Does it catch everything?** No. Normal mode is tuned to avoid false alarms, and strict mode catches more but
+also makes more mistakes.
+
+**Why isn't it on Google Play?** Google Play doesn't allow a self-control app to make itself hard to uninstall,
+and that is a main part of this one.
 
 ## Turn it off or uninstall
 
 1. Open the app, go to the turn-off card and ask to turn protection off. A 24-hour wait starts.
 2. After the wait you have one hour to type your promise. Pasting doesn't count.
 3. The app switches off its accessibility service. You can then remove it from device admin apps and
-   uninstall it.
+   uninstall it. If you made it Device Owner, tap **Release device owner** in the app first.
 
 If you gave *Persistence Lens Guard* an accessibility shortcut (such as holding both volume keys), remove it
 before you start: Android would let it switch the app off without the wait.
