@@ -1,6 +1,6 @@
 <p align="center"><img src="app/src/main/ic_launcher-playstore.png" width="128" alt="Persistence Lens logo"></p>
 
-# Persistence Lens: porn blocker for Android
+# Persistence Lens: adult content blocker for Android
 
 A free app that blocks adult content on your own Android phone. Most blockers use a list of websites.
 Persistence Lens looks at what is on the screen, so it also works inside social apps, galleries and video
