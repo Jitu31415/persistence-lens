@@ -24,6 +24,20 @@ data class ReleaseInfo(val version: String, val apkUrl: String, val sizeBytes: L
             return null
         }
 
+        /**
+         * For when GitHub's API refuses to answer. [tagUrl] is where `releases/latest` leads, such as
+         * `https://github.com/owner/name/releases/tag/v4.1`. Null when there is no release.
+         */
+        fun fromTagUrl(tagUrl: String, repo: String): ReleaseInfo? {
+            val base = "https://github.com/$repo/releases"
+            val tag = tagUrl.takeIf { it.startsWith("$base/tag/") }?.removePrefix("$base/tag/")?.trim('/')
+            if (tag.isNullOrEmpty() || '/' in tag) return null
+            return ReleaseInfo(tag.trimStart('v', 'V'), "$base/download/$tag/$APK_NAME", 0L, null)
+        }
+
+        /** Every release has to carry the APK under this name. */
+        const val APK_NAME = "persistence-lens.apk"
+
         /** Compares versions number by number, so 3.10 is newer than 3.9. A tag without numbers is never newer. */
         fun isNewer(candidate: String, current: String): Boolean {
             val a = numbers(candidate)

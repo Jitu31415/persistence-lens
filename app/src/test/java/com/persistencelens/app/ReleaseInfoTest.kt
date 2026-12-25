@@ -33,4 +33,13 @@ class ReleaseInfoTest {
         assertNull(ReleaseInfo.parse("""{"tag_name":"v1","assets":[]}"""))
         assertNull(ReleaseInfo.parse("""{"tag_name":"v1","assets":[{"name":"x.apk","browser_download_url":"http://evil.example/x.apk"}]}"""))
     }
+
+    @Test
+    fun readsTheVersionFromTheReleasePage() {
+        val r = ReleaseInfo.fromTagUrl("https://github.com/a/b/releases/tag/v4.1", "a/b")!!
+        assertEquals("4.1", r.version)
+        assertEquals("https://github.com/a/b/releases/download/v4.1/persistence-lens.apk", r.apkUrl)
+        assertNull(ReleaseInfo.fromTagUrl("https://github.com/a/b/releases", "a/b"))
+        assertNull(ReleaseInfo.fromTagUrl("https://evil.example/releases/tag/v9", "a/b"))
+    }
 }

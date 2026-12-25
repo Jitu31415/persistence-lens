@@ -67,8 +67,8 @@ Open the project in Android Studio, or run `./gradlew assembleDebug`.
 
 For a signed release, create `keystore.properties` in the project folder with `storeFile`,
 `storePassword`, `keyAlias` and `keyPassword`, then run `./gradlew assembleRelease`. To publish an update,
-raise `versionCode` and `versionName` in `app/build.gradle.kts` and attach the APK to a release whose tag
-is the version, such as `v4.1`. Always sign with the same key, or phones will refuse the update.
+raise `versionCode` and `versionName` in `app/build.gradle.kts` and attach the APK, named
+`persistence-lens.apk`, to a release whose tag is the version, such as `v4.1`. Always sign with the same key, or phones will refuse the update.
 
 ## Credits
 

@@ -44,6 +44,7 @@ object Updater {
     private const val KEY_LAST_CHECK = "last_check"
     private const val KEY_READY_VERSION = "ready_version"
     private const val CHECK_EVERY_MS = 24L * 60L * 60L * 1000L
+    private const val RETRY_MS = 60L * 60L * 1000L
     private const val CHANNEL_ID = "updates"
     private const val NOTIFICATION_ID = 104
 
@@ -98,6 +99,8 @@ object Updater {
         scope.launch {
             try {
                 _state.value = State.Checking
+                // A failed check is repeated after an hour, a successful one after a day.
+                prefs(app).edit { putLong(KEY_LAST_CHECK, System.currentTimeMillis() - CHECK_EVERY_MS + RETRY_MS) }
                 val release = fetchLatest()
                 prefs(app).edit { putLong(KEY_LAST_CHECK, System.currentTimeMillis()) }
                 if (release == null || !ReleaseInfo.isNewer(release.version, currentVersion(app))) {
@@ -219,8 +222,21 @@ object Updater {
             return when (c.responseCode) {
                 200 -> ReleaseInfo.parse(c.inputStream.bufferedReader().use { it.readText() })
                 404 -> null // no release yet
+                // The API allows 60 requests an hour per address, which phones on one network share.
+                403, 429 -> fetchLatestFromSite()
                 else -> throw IOException("GitHub answered with code ${c.responseCode}")
             }
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    private fun fetchLatestFromSite(): ReleaseInfo? {
+        val c = open("https://github.com/$REPO/releases/latest")
+        try {
+            c.instanceFollowRedirects = false
+            if (c.responseCode !in 300..399) throw IOException("GitHub answered with code ${c.responseCode}")
+            return ReleaseInfo.fromTagUrl(c.getHeaderField("Location").orEmpty(), REPO)
         } finally {
             c.disconnect()
         }
