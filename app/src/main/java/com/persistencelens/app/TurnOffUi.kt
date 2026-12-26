@@ -30,7 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-private fun open(context: Context, vararg intents: Intent) {
+internal fun open(context: Context, vararg intents: Intent) {
     for (intent in intents) {
         try {
             context.startActivity(intent)
@@ -155,7 +155,7 @@ private fun PromiseTask(remainingMs: Long, onChanged: () -> Unit) {
 fun ReleasedCard(now: Long) {
     val ctx = LocalContext.current
     val dpm = remember { ctx.getSystemService(DevicePolicyManager::class.java) }
-    val isOwner = remember(now) { dpm?.isDeviceOwnerApp(ctx.packageName) == true }
+    val isOwner = remember(now) { OwnerLock.isOwner(ctx) }
     val isAdmin = remember(now) { TurnOffGuard.isAdminActive(ctx) }
 
     Card(Modifier.fillMaxWidth()) {
@@ -168,6 +168,7 @@ fun ReleasedCard(now: Long) {
             )
             when {
                 isOwner -> Button(onClick = {
+                    OwnerLock.lift(ctx)
                     @Suppress("DEPRECATION")
                     try {
                         dpm?.clearDeviceOwnerApp(ctx.packageName)

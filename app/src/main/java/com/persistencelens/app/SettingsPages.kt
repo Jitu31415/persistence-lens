@@ -40,6 +40,18 @@ object SettingsPages {
         }
     }
 
+    /** The list with the Autostart switches on Xiaomi phones. [className] is the page's own name in the phone maker's app. */
+    fun isAutostartPage(className: String): Boolean = className.contains("AutoStart", ignoreCase = true)
+
+    /**
+     * Pages about one app that can weaken it, on any phone and in any language: naming this app there is enough.
+     * Xiaomi's pages for app info, which also has an Autostart switch, and for the app's permissions.
+     */
+    fun isAppPage(className: String): Boolean =
+        APP_PAGES.any { className.contains(it, ignoreCase = true) }
+
+    private val APP_PAGES = listOf("DeviceAdminAdd", "ApplicationsDetailsActivity", "PermissionsEditorActivity")
+
     /** [texts] are those of a tapped row or the title of a page: naming the service there means its page opens. */
     fun leadsToOwnService(texts: List<String>, serviceLabel: String): Boolean =
         serviceLabel.isNotBlank() && texts.any { it.contains(serviceLabel, ignoreCase = true) }

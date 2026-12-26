@@ -64,6 +64,8 @@ object TurnOffGuard {
             .putBoolean(KEY_RELEASED, false)
             .putBoolean(KEY_DISABLE_PENDING, false)
             .apply()
+        OwnerLock.sync(context)
+        MonitorWatch.beat(context)
     }
 
     /** The request brought up to date, without storing it. */
@@ -142,6 +144,7 @@ object TurnOffGuard {
             .putBoolean(KEY_RELEASED, true)
             .putBoolean(KEY_DISABLE_PENDING, isAccessibilityEnabled(context))
             .commit()
+        OwnerLock.sync(context)
         WindowStateTrackerService.turnOff()
         GuardEvents.add(EventKind.SYSTEM, "Protection turned off", "Both steps were completed. Accessibility was switched off.")
         return true
@@ -164,11 +167,16 @@ object TurnOffGuard {
         }
     }
 
-    private fun isAccessibilityEnabled(context: Context): Boolean {
+    /** In Android's list of services that are switched on, whether or not it runs at the moment. */
+    fun isAccessibilityEnabled(context: Context): Boolean {
         val own = ComponentName(context, com.example.phase1.WindowStateTrackerService::class.java)
         return Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
             .orEmpty().split(':').any { ComponentName.unflattenFromString(it) == own }
     }
+
+    /** Also false when only Android's main switch is off, which is how Xiaomi leaves it after killing the app. */
+    fun isAccessibilityOn(context: Context): Boolean =
+        Settings.Secure.getInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1 && isAccessibilityEnabled(context)
 
     fun adminComponent(context: Context) = ComponentName(context, com.example.phase1.GuardAdminReceiver::class.java)
 

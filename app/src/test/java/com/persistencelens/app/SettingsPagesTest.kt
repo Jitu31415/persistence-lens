@@ -59,4 +59,17 @@ class SettingsPagesTest {
         assertFalse(AccessibilityShortcut.names(null, pkg, cls))
         assertFalse(AccessibilityShortcut.names("", pkg, cls))
     }
+
+    @Test
+    fun knowsXiaomisPages() {
+        assertTrue(SettingsPages.isAutostartPage("com.miui.permcenter.autostart.AutoStartManagementActivity"))
+        assertFalse(SettingsPages.isAutostartPage("com.miui.securityscan.MainActivity"))
+        assertFalse(SettingsPages.isAutostartPage(""))
+        assertTrue(SettingsPages.isAppPage("com.miui.appmanager.ApplicationsDetailsActivity"))
+        assertTrue(SettingsPages.isAppPage("com.miui.permcenter.permissions.PermissionsEditorActivity"))
+        assertTrue(SettingsPages.isAppPage("com.android.settings.applications.specialaccess.deviceadmin.DeviceAdminAdd"))
+        assertFalse(SettingsPages.isAppPage("com.miui.appmanager.AppManagerMainActivity"))
+        assertFalse(SettingsPages.isAppPage("com.miui.permcenter.autostart.AutoStartManagementActivity"))
+        assertFalse(SettingsPages.isAppPage(""))
+    }
 }

@@ -21,6 +21,10 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.HOME" />
         </intent>
+        <!-- Tells whether this phone has Xiaomi's Autostart switch. -->
+        <intent>
+            <action android:name="miui.intent.action.OP_AUTO_START" />
+        </intent>
     </queries>
 
     <application

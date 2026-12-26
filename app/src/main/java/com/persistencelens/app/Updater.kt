@@ -52,7 +52,7 @@ object Updater {
         data object Idle : State
         data object Checking : State
         data object UpToDate : State
-        data class Downloading(val version: String, val percent: Int) : State
+        data class Downloading(val version: String, val progress: String) : State
         data class Ready(val version: String) : State
         data class Installing(val version: String) : State
         data class Failed(val reason: String) : State
@@ -242,14 +242,21 @@ object Updater {
         }
     }
 
+    /** Percent, or megabytes when the size isn't known ([total] is 0). */
+    internal fun progress(done: Long, total: Long): String =
+        if (total > 0L) "${(done * 100L / total).coerceIn(0L, 100L)}%" else "${done / 1_000_000L} MB"
+
     private fun download(context: Context, release: ReleaseInfo) {
         val part = File(context.filesDir, "update.part")
         val digest = MessageDigest.getInstance("SHA-256")
         val c = open(release.apkUrl)
         try {
+            c.setRequestProperty("Accept-Encoding", "identity")
             if (c.responseCode != 200) throw IOException("The download failed with code ${c.responseCode}")
+            // A release found without the API has no size, but the download itself tells it.
+            val total = if (release.sizeBytes > 0L) release.sizeBytes else c.contentLengthLong.coerceAtLeast(0L)
             var done = 0L
-            _state.value = State.Downloading(release.version, 0)
+            _state.value = State.Downloading(release.version, progress(0L, total))
             c.inputStream.use { input ->
                 part.outputStream().use { out ->
                     val buffer = ByteArray(1 shl 16)
@@ -259,11 +266,11 @@ object Updater {
                         out.write(buffer, 0, n)
                         digest.update(buffer, 0, n)
                         done += n
-                        if (release.sizeBytes > 0L) _state.value = State.Downloading(release.version, (done * 100L / release.sizeBytes).toInt().coerceIn(0, 100))
+                        _state.value = State.Downloading(release.version, progress(done, total))
                     }
                 }
             }
-            if (release.sizeBytes > 0L && done != release.sizeBytes) throw IOException("The download is incomplete")
+            if (total > 0L && done != total) throw IOException("The download is incomplete")
             val sum = digest.digest().joinToString("") { "%02x".format(it) }
             if (release.sha256 != null && !release.sha256.equals(sum, ignoreCase = true)) throw IOException("The download is damaged")
             val target = apkFile(context)

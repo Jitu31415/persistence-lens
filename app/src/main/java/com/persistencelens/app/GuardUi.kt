@@ -121,7 +121,9 @@ private fun SetupScreen(
     val promiseSaved = remember(now, promiseVersion) { TurnOffGuard.hasPromise(ctx) }
     val calibrated = CalibrationStore.isCalibrated(ctx)
     val dnsOk = dns.isSafe || dns.status == DnsStatus.OFFLINE
-    val ready = dnsOk && promiseSaved && adminOn && trackerOn
+    val autostart = remember(now) { Autostart.state(ctx) }
+    val hasAutostartStep = autostart != Autostart.State.NOT_NEEDED
+    val ready = dnsOk && promiseSaved && adminOn && trackerOn && Autostart.isReady(autostart)
     var showDiag by remember { mutableStateOf(false) }
 
     Column(
@@ -141,7 +143,10 @@ private fun SetupScreen(
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Monitoring is off", style = MaterialTheme.typography.titleMedium)
-                    Text("Accessibility was switched off. Turn on Persistence Lens Guard and protection continues by itself.")
+                    Text(
+                        "Accessibility was switched off, or the phone closed the app. Turn on Persistence Lens Guard and " +
+                                "protection continues by itself. If it is already on, switch it off and on again."
+                    )
                     Button(onClick = onOpenAccessibility) { Text("Turn on accessibility") }
                 }
             }
@@ -195,8 +200,19 @@ private fun SetupScreen(
             Button(onClick = onOpenAccessibility) { Text("Open accessibility settings") }
         }
 
+        if (hasAutostartStep) {
+            StepCard(
+                number = 5,
+                title = "Autostart",
+                done = Autostart.isReady(autostart),
+                detail = if (Autostart.isReady(autostart)) "On." else AUTOSTART_NOTE,
+                technical = if (Autostart.isReady(autostart)) null else
+                    "Also set the battery saver to No restrictions. The Battery button opens it."
+            ) { AutostartButtons(autostart) }
+        }
+
         StepCard(
-            number = 5,
+            number = if (hasAutostartStep) 6 else 5,
             title = "Calibration",
             done = calibrated,
             detail = if (!CalibrationStore.hasImages(ctx)) "Built in." else if (calibrated) "Done." else "Runs automatically when you start protection (about a minute)."
@@ -240,7 +256,7 @@ private fun SetupScreen(
         }
         if (!ready) {
             Text(
-                "Finish steps 1–4 to continue.",
+                if (hasAutostartStep) "Finish steps 1–5 to continue." else "Finish steps 1–4 to continue.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -266,6 +282,24 @@ private fun SetupScreen(
         }
         if (showDiag) DiagnosticsPanel()
     }
+}
+
+private const val AUTOSTART_NOTE =
+    "This phone closes apps that may not start by themselves, for example when you clear recent apps. " +
+            "Turn on Persistence Lens in the Autostart list, or that switches protection off."
+
+@Composable
+private fun AutostartButtons(state: Autostart.State) {
+    val ctx = LocalContext.current
+    Button(onClick = {
+        DnsChecker.isConfiguringDns = true // the setup grant to leave the app, as in the other steps
+        open(ctx, *Autostart.pageIntents())
+    }) { Text("Autostart") }
+    OutlinedButton(onClick = {
+        DnsChecker.isConfiguringDns = true
+        open(ctx, *Autostart.batteryIntents(ctx))
+    }) { Text("Battery") }
+    if (state == Autostart.State.UNKNOWN) TextButton(onClick = { Autostart.confirm(ctx) }) { Text("It's on") }
 }
 
 @Composable
@@ -385,6 +419,14 @@ private fun StatusTab(now: Long, onMinimize: () -> Unit) {
                             "To remove it, finish the turn-off steps, take the shortcut away, then start protection again.",
                     style = MaterialTheme.typography.bodyMedium
                 )
+            }
+        }
+
+        val autostart = remember(now) { Autostart.state(ctx) }
+        if (!Autostart.isReady(autostart)) {
+            SectionCard("Autostart is off") {
+                Text(AUTOSTART_NOTE, style = MaterialTheme.typography.bodyMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { AutostartButtons(autostart) }
             }
         }
 
@@ -511,6 +553,9 @@ private fun DetailsTab(now: Long, dns: DnsCheckResult, showDiag: Boolean, onShow
             )
             DetailRow("Accessibility service", if (WindowStateTrackerService.isConnected) "On" else "OFF")
             DetailRow("Calibration", if (CalibrationStore.isCalibrated(ctx)) "Done" else "Pending")
+            if (remember(now) { OwnerLock.isOwner(ctx) }) {
+                DetailRow("Device Owner lock", if (remember(now) { OwnerLock.isOn(ctx) }) "On" else "OFF")
+            }
         }
 
         SectionCard("Limits") {
@@ -572,7 +617,7 @@ private fun UpdateSection(now: Long) {
     Text(
         when {
             s is Updater.State.Checking -> "Checking…"
-            s is Updater.State.Downloading -> "Downloading version ${s.version}: ${s.percent}%"
+            s is Updater.State.Downloading -> "Downloading version ${s.version}: ${s.progress}"
             s is Updater.State.Installing -> "Installing version ${s.version}…"
             s is Updater.State.Failed -> "Update failed: ${s.reason}"
             ready != null -> "Version $ready is ready to install."

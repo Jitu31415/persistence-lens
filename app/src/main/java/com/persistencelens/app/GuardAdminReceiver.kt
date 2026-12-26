@@ -43,6 +43,7 @@ open class GuardAdminReceiver : DeviceAdminReceiver() {
 
     override fun onEnabled(context: Context, intent: Intent) {
         super.onEnabled(context, intent)
+        OwnerLock.sync(context)
         Log.i("AdminMatrix", "Device Owner privileges successfully anchored.")
     }
 

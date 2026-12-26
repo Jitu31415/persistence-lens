@@ -42,4 +42,12 @@ class ReleaseInfoTest {
         assertNull(ReleaseInfo.fromTagUrl("https://github.com/a/b/releases", "a/b"))
         assertNull(ReleaseInfo.fromTagUrl("https://evil.example/releases/tag/v9", "a/b"))
     }
+
+    @Test
+    fun showsPercentOrMegabytes() {
+        assertEquals("0%", Updater.progress(0L, 157_007_586L))
+        assertEquals("50%", Updater.progress(78_600_000L, 157_007_586L))
+        assertEquals("100%", Updater.progress(157_007_586L, 157_007_586L))
+        assertEquals("78 MB", Updater.progress(78_600_000L, 0L))
+    }
 }

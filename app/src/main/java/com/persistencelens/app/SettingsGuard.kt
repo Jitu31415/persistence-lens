@@ -33,9 +33,13 @@ class SettingsGuard(private val service: WindowStateTrackerService) {
     private val serviceLabel = service.getString(R.string.window_state_label)
     private val serviceDescription = service.getString(R.string.window_state_description)
 
-    /** The window of the last device admin page. Its buttons have different names on every phone. */
+    /** The window of the last page about one app, such as device admin. Its buttons have different names on every phone. */
     @Volatile
-    private var adminWindowId = -1
+    private var appPageWindowId = -1
+
+    /** The window of the last Autostart list. */
+    @Volatile
+    private var autostartWindowId = -1
 
     /** Keep looking until then, even when Android's list of windows doesn't show the page yet. */
     @Volatile
@@ -50,9 +54,17 @@ class SettingsGuard(private val service: WindowStateTrackerService) {
         val opened = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         lookUntil = DeviceClock.elapsedMs() + KEEP_LOOKING_MS
         val texts = (event.text + event.contentDescription).mapNotNull { it?.toString() }
-        if (opened && event.className?.contains("DeviceAdminAdd", ignoreCase = true) == true) {
+        val page = if (opened) event.className?.toString().orEmpty() else ""
+        if (SettingsPages.isAutostartPage(page)) {
+            autostartWindowId = event.windowId
+            if (isAutostartOn()) {
+                block()
+                return
+            }
+        }
+        if (SettingsPages.isAppPage(page)) {
             // This page doesn't say whose it is until it has been read. No touch gets through before that.
-            adminWindowId = event.windowId
+            appPageWindowId = event.windowId
             shield()
         }
         // An event about a new page can carry every text on it, lists included. Only a single text is a title.
@@ -65,6 +77,30 @@ class SettingsGuard(private val service: WindowStateTrackerService) {
         }
         if (lookQueued.compareAndSet(false, true)) worker.post(look)
     }
+
+    /**
+     * When the service has just started. A page that was opened while nobody was watching doesn't announce itself
+     * any more, so whatever is open in Settings has to go. For the first seconds Android may list a window without
+     * saying whose it is; then the home screen is the safe answer.
+     */
+    fun closeOpenPages(triesLeft: Int = 16) {
+        worker.postDelayed({
+            try {
+                val apps = service.windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+                when {
+                    !service.isSettingsGuarded() -> Unit
+                    openPages().isNotEmpty() -> main.postAtFrontOfQueue { block() }
+                    apps.any { it.root == null } -> service.goHome()
+                    apps.isEmpty() && triesLeft > 0 -> closeOpenPages(triesLeft - 1)
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Looking for open pages failed: ${e.message}")
+            }
+        }, if (triesLeft == 16) 0L else LOOK_AGAIN_MS)
+    }
+
+    /** Switching it on has to stay possible, so the list is only closed once it is on. */
+    private fun isAutostartOn(): Boolean = Autostart.state(service) == Autostart.State.ON
 
     /** Main thread. A window opened, closed or got another title. */
     fun onWindowsChanged() {
@@ -132,7 +168,8 @@ class SettingsGuard(private val service: WindowStateTrackerService) {
 
     private fun isGuarded(page: Page): Boolean {
         if (SettingsPages.leadsToOwnService(listOf(page.title), serviceLabel)) return true
-        val scan = SettingsPages.PageScan(appName, serviceLabel, serviceDescription, dangerLabels, page.windowId == adminWindowId)
+        if (page.windowId == autostartWindowId && isAutostartOn()) return true
+        val scan = SettingsPages.PageScan(appName, serviceLabel, serviceDescription, dangerLabels, page.windowId == appPageWindowId)
         // Android's own shortcut dialogs name the service in a plain list; choosing it there is a way to switch it off.
         val isSystemDialog = page.pkg == WindowStateTrackerService.ANDROID
         val queue = ArrayDeque<AccessibilityNodeInfo>().apply { addLast(page.root) }

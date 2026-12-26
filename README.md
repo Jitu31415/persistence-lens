@@ -54,8 +54,12 @@ Then open the app, write your promise and start protection.
 
 ### Xiaomi, Redmi and POCO
 
-On these phones, also turn on *Autostart* for the app and set its battery saver to
-*No restrictions*, or the system may stop it.
+These phones close apps that may not start by themselves, for example with the clear-all button under recent apps,
+and that switches accessibility off too. So the setup has one more step here: turn on *Autostart* for the app and set
+its battery saver to *No restrictions*. Protection can't be started without Autostart.
+
+While protection runs, the app closes the Autostart list, for every app on the phone, because switching it off there
+would be a way around the app. If Autostart is off, the list stays open until you have switched it on.
 
 ## How it works
 
@@ -163,11 +167,27 @@ forget the promise, you may have to factory reset the phone, which erases it. Ba
    It should answer `Success: Device owner set to package com.example.phase1`.
 5. Turn USB debugging off again, add your accounts back, and follow the normal setup steps in the app.
 
-It protects the app from being removed, not the blocking itself: in safe mode Android doesn't run installed
-apps, so nothing is blocked until you restart normally.
+From the first start of protection until it is turned off, Android then also refuses:
+
+- **Force stop** and **clear data** for this app.
+- **Safe mode**, where installed apps don't run and nothing would be blocked. If the phone ever fails to start
+  normally, that means safe mode can't help you: what is left is a factory reset from recovery, which erases it.
+
+**Details > Device Owner lock** shows whether this is on. Accessibility can still be switched off by the phone itself,
+so the reminder [described below](#when-something-closes-the-app) matters here too.
 
 **To undo it:** turn protection off [as described below](#turn-it-off-or-uninstall), then tap
 **Release device owner** in the app. After that you can uninstall it.
+
+## When something closes the app
+
+If the app is killed without warning, for example by a cleaner app, an alarm starts it again within seconds and
+Android reconnects it. If a Settings page is open at that moment, the app goes to the home screen. If Android doesn't
+reconnect it, the app asks you to turn accessibility on again, keeps reminding you, and writes it in **History**.
+Android doesn't let the app switch accessibility on by itself.
+
+Force stop also deletes that alarm. While protection runs, the app closes the page with that button, and as
+[Device Owner](#device-owner-optional-stronger-lock) Android refuses it as well.
 
 ## Adult movies (optional)
 

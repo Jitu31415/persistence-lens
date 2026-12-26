@@ -51,6 +51,7 @@ open class WindowStateTrackerService : AccessibilityService() {
         const val SETTINGS = "com.android.settings"
         const val ANDROID = "android"
         private const val LOOKUP_TTL_MS = 30_000L
+        private const val BEAT_EVERY_MS = 3_000L
         private const val MAX_NODES = 1500
         private const val MAX_LABEL = 40
         private val PRIVATE_LABELS = listOf("incognito", "private browsing", "private tab", "inprivate", "secret mode")
@@ -127,6 +128,13 @@ open class WindowStateTrackerService : AccessibilityService() {
         }
     }
 
+    private val beat = object : Runnable {
+        override fun run() {
+            MonitorWatch.beat(this@WindowStateTrackerService)
+            handler.postDelayed(this, BEAT_EVERY_MS)
+        }
+    }
+
     // ---------------------------------------------------------------------------------- lifecycle
 
     override fun onServiceConnected() {
@@ -140,6 +148,9 @@ open class WindowStateTrackerService : AccessibilityService() {
         GuardEvents.init(this)
         settingsGuard = settingsGuard ?: SettingsGuard(this)
         MonitorWatch.onMonitoring(this)
+        OwnerLock.sync(this)
+        settingsGuard?.closeOpenPages()
+        handler.post(beat)
         handler.post(turnOffTick)
         // Once started, protection comes back by itself after a restart or an app update.
         MovieList.load(this)
@@ -157,6 +168,7 @@ open class WindowStateTrackerService : AccessibilityService() {
         instance = null
         engine?.stop()
         engine = null
+        handler.removeCallbacks(beat)
         handler.removeCallbacks(turnOffTick)
         settingsGuard?.close()
         settingsGuard = null

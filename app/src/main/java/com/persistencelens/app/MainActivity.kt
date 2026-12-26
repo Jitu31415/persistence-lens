@@ -147,7 +147,8 @@ class MainActivity : ComponentActivity() {
     private fun startProtection() {
         val dnsOk = dnsResult.isSafe || dnsResult.status == DnsStatus.OFFLINE
         if (!dnsOk || !WindowStateTrackerService.isConnected ||
-            !TurnOffGuard.hasPromise(this) || !TurnOffGuard.isAdminActive(this)
+            !TurnOffGuard.hasPromise(this) || !TurnOffGuard.isAdminActive(this) ||
+            !Autostart.isReady(Autostart.state(this))
         ) {
             Toast.makeText(this, "Finish the setup steps first.", Toast.LENGTH_SHORT).show()
             return
@@ -178,6 +179,7 @@ class MainActivity : ComponentActivity() {
         Diag.init(this)
         GuardEvents.init(this)
         DnsWatchdog.start(this)
+        OwnerLock.sync(this)
         LogisticCalibrator.logger = { Diag.log("CAL", it) }
         enableEdgeToEdge()
         consumeExplicitWordsIntent(intent)
