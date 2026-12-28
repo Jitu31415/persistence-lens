@@ -37,7 +37,7 @@ The two work well together, so the setup also turns on a family-safe DNS.
 You need Android 11 or newer on a 64-bit ARM phone (almost every phone since 2017).
 
 **বাংলায় সেটআপ ভিডিও:** [watch the setup video in Bangla](https://jitu31415.github.io/persistence-lens/#video)
-(3 min 4 s, 7.2 MB, with music and no speech). It shows every step below on a Google Pixel, so menus on other phones can look different.
+(3 min 23 s, 7.9 MB, with music and no speech). It shows every step below on a Google Pixel, so menus on other phones can look different.
 It also shows what to do when Play Protect stops the installation.
 
 1. Download the APK from the [latest release](../../releases/latest) and open it. Android asks you to
@@ -58,16 +58,18 @@ continue with a file from this project's website or its releases page.
 
 - **It offers *Scan app*:** tap it, wait for the result, then tap *Install*.
 - **It shows *More details*:** tap that, then *Install anyway*.
-- **It shows only *OK* or *Got it*:** your phone has blocked the installation completely. Google does this in some
-  countries for apps downloaded with a browser, chat app or file manager. Installing from a computer with
-  [adb](https://developer.android.com/tools/releases/platform-tools) usually still works:
-  `adb install persistence-lens.apk`. If you can't do that, [report it](../../issues) with your country and phone model.
+- **It shows only *OK* or *Got it*:** your phone has blocked the installation completely, which Google does in some
+  countries. Pause Play Protect for the installation:
+  1. Open Play Store, tap your profile picture, then *Play Protect*, then the gear at the top.
+  2. Tap *Scan apps with Play Protect* and choose *Pause*, not *Turn off*.
+  3. Install Persistence Lens again.
+  4. Switch *Scan apps with Play Protect* back on. If you forget, it comes back on by itself the next day.
 
-You don't need to turn Play Protect off, and it is better to leave it on.
+While it is paused, Play Protect doesn't check apps from outside Google Play, so don't install anything else then.
 
 **বাংলায়:** *Scan app* দেখালে সেটি চাপুন, স্ক্যান শেষে *Install* চাপুন। *More details* দেখালে সেটি চেপে *Install anyway* চাপুন।
-শুধু *OK* বা *Got it* থাকলে ফোন ইনস্টল পুরো আটকে দিয়েছে, তখন কম্পিউটার থেকে adb দিয়ে ইনস্টল করতে হবে।
-Play Protect বন্ধ করার দরকার নেই।
+শুধু *OK* বা *Got it* থাকলে Play Store > প্রোফাইল ছবি > *Play Protect* > গিয়ার আইকনে গিয়ে *Scan apps with Play Protect* চাপুন,
+তারপর *Pause* বেছে নিন (*Turn off* নয়)। অ্যাপটি ইনস্টল করে সুইচটি আবার চালু করুন। এই সময়ে অন্য কোনো অ্যাপ ইনস্টল করবেন না।
 
 ### Coming from Holy Eye
 
