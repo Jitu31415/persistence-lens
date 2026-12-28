@@ -11,6 +11,8 @@ players, and it is hard to switch off on impulse.
 
 - **Works in almost every app:** browsers, social apps, galleries and full-screen video. You don't have to pick them.
 - **More than photos:** it also checks explicit text, words inside pictures and, in strict mode, drawn pictures.
+- **Reads English and Bangla (বাংলা):** explicit text is recognised in both, and in Bangla typed with English letters
+  (from version 4.3). Bangla letters inside pictures can't be read yet.
 - **Private:** screenshots are checked on the phone and are never saved or uploaded.
 - **Hard to bypass:** turning it off takes a 24-hour wait and typing a promise you wrote yourself.
 - **Strict mode:** an optional, more sensitive setting, for example to help with
@@ -25,7 +27,7 @@ players, and it is hard to switch off on impulse.
 | Looks at | The address of a site | What is on the screen |
 | Social apps, chats, galleries | Can't tell one post or picture from another | Checked like everything else |
 | A new or unlisted site | Missed until it is on the list | Checked like everything else |
-| Text and comics | Only if the whole site is listed | Checked, in English |
+| Text and comics | Only if the whole site is listed | Checked, in English and Bangla |
 | Speed | Blocks before the page opens | Blocks after it has seen the page |
 
 The two work well together, so the setup also turns on a family-safe DNS.
@@ -35,7 +37,8 @@ The two work well together, so the setup also turns on a family-safe DNS.
 You need Android 11 or newer on a 64-bit ARM phone (almost every phone since 2017).
 
 **বাংলায় সেটআপ ভিডিও:** [watch the setup video in Bangla](https://jitu31415.github.io/persistence-lens/#video)
-(2 min 44 s, 6.6 MB, with music and no speech). It shows every step below on a Google Pixel, so menus on other phones can look different.
+(3 min 4 s, 7.2 MB, with music and no speech). It shows every step below on a Google Pixel, so menus on other phones can look different.
+It also shows what to do when Play Protect stops the installation.
 
 1. Download the APK from the [latest release](../../releases/latest) and open it. Android asks you to
    allow installs from your browser or file manager.
@@ -46,6 +49,25 @@ You need Android 11 or newer on a 64-bit ARM phone (almost every phone since 201
    4. **Accessibility:** turn on *Persistence Lens Guard*. If Android calls it a restricted setting,
       open the app's info page, tap the three dots, then *Allow restricted settings*.
 3. Tap **Start protection**. It starts again by itself after a restart.
+
+### If Play Protect stops the installation
+
+Google Play Protect checks apps that don't come from Google Play. This app needs accessibility access to read
+the screen, and scam apps ask for the same access, so Play Protect sometimes warns about it or blocks it. Only
+continue with a file from this project's website or its releases page.
+
+- **It offers *Scan app*:** tap it, wait for the result, then tap *Install*.
+- **It shows *More details*:** tap that, then *Install anyway*.
+- **It shows only *OK* or *Got it*:** your phone has blocked the installation completely. Google does this in some
+  countries for apps downloaded with a browser, chat app or file manager. Installing from a computer with
+  [adb](https://developer.android.com/tools/releases/platform-tools) usually still works:
+  `adb install persistence-lens.apk`. If you can't do that, [report it](../../issues) with your country and phone model.
+
+You don't need to turn Play Protect off, and it is better to leave it on.
+
+**বাংলায়:** *Scan app* দেখালে সেটি চাপুন, স্ক্যান শেষে *Install* চাপুন। *More details* দেখালে সেটি চেপে *Install anyway* চাপুন।
+শুধু *OK* বা *Got it* থাকলে ফোন ইনস্টল পুরো আটকে দিয়েছে, তখন কম্পিউটার থেকে adb দিয়ে ইনস্টল করতে হবে।
+Play Protect বন্ধ করার দরকার নেই।
 
 ### Coming from Holy Eye
 
