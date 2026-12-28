@@ -80,7 +80,8 @@ Not everything explicit is a photo or a video. The app also checks:
   comics can be missed.
 - **Drawn pictures**, with a separate model, in [strict mode](#strict-mode-optional) only.
 
-The word list is in English for now, so explicit text in other languages is mostly missed.
+The word list covers English and Bangla, including Bangla typed in English letters. Bangla letters inside pictures
+can't be read yet, and explicit text in other languages is mostly missed.
 
 ### How well it works
 
@@ -114,7 +115,7 @@ counted any exposed intimate part scored above 0.45. Text and drawn pictures wer
 For religious use, or for anyone who would rather have a harmless screen closed now and then than miss
 something. Turn it on in the setup steps or under **Details**. It then:
 
-- flags at much lower scores, and also flags underwear, swimwear, other revealing clothes and drawn (hentai)
+- flags at much lower scores, and also flags underwear, swimwear, other revealing clothes and drawn adult
   pictures, with a third model that normal mode doesn't use,
 - checks every 15 seconds, or every 8 while a video plays, and needs only two flags within a minute,
 - closes a page with three explicit words instead of six.

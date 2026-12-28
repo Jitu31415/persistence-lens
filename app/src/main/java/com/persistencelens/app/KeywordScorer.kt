@@ -74,12 +74,19 @@ class KeywordScorer private constructor(
 
         private fun readTerms(context: Context, name: String): List<String> = try {
             context.assets.open(name).bufferedReader(Charsets.UTF_8).useLines { lines ->
-                lines.map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toList()
+                parse(lines)
             }
         } catch (e: IOException) {
             Log.w(TAG, "Missing asset $name: ${e.message}")
             emptyList()
         }
+
+        private fun parse(lines: Sequence<String>): List<String> =
+            lines.map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toList()
+
+        /** The same scorer from the text of the two lists, for tests. */
+        internal fun fromText(explicit: String, ambiguous: String): KeywordScorer =
+            KeywordScorer(compile(parse(explicit.lineSequence())), compile(parse(ambiguous.lineSequence())))
 
         private fun compile(terms: List<String>): Regex? {
             val alternation = terms.map(::normalize).filter { it.isNotBlank() }.distinct()

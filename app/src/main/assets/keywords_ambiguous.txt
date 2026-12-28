@@ -29,3 +29,79 @@ faggot
 feck
 fetish
 
+# English: insults, and words that also turn up in shops and news. More medical words are left out on purpose, as below
+asses
+assholes
+bastards
+bitches
+dickheads
+fucked
+fucks
+motherfucker
+motherfuckers
+motherfucking
+whore
+whores
+slut
+sluts
+slutty
+hooker
+wanker
+wanking
+horny
+sexy
+busty
+topless
+panties
+lingerie
+squirting
+striptease
+onlyfans
+kamasutra
+kama sutra
+bbw
+ecchi
+
+# Bangla in English letters: insults
+bokachoda
+madarchod
+bainchod
+banchod
+behenchod
+khanki
+khankir
+putki
+lengta
+nengta
+
+# Bangla: insults and rude words. Medical and religious words (স্তন, যৌন, বীর্য, সহবাস, হস্তমৈথুন) are left out on purpose:
+# health and fiqh pages repeat them, and strict mode would close those pages
+বোকাচোদা
+মাদারচোদ
+বাইনচোদ
+বানচোদ
+বাঞ্চোত
+চুদির ভাই
+চুতমারানি
+খানকি
+খানকির
+খানকি মাগি
+মাগি
+মাগী
+মাগির
+মাগীর
+বেশ্যা
+বেশ্যার
+পুটকি
+পোঁদ
+পাছা
+নুনু
+ন্যাংটা
+ল্যাংটা
+উলঙ্গ
+নগ্ন
+নুড
+সেক্সি
+নীল ছবি
+অশ্লীল ভিডিও
+অশ্লীল ছবি
