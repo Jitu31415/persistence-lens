@@ -146,7 +146,7 @@ object TurnOffGuard {
             .commit()
         OwnerLock.sync(context)
         WindowStateTrackerService.turnOff()
-        GuardEvents.add(EventKind.SYSTEM, "Protection turned off", "Both steps were completed. Accessibility was switched off.")
+        GuardEvents.add(EventKind.SYSTEM, HistoryLogic.TURNED_OFF, "Both steps were completed. Accessibility was switched off.")
         return true
     }
 

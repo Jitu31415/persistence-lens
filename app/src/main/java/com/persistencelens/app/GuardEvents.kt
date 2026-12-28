@@ -8,16 +8,11 @@ import android.widget.Toast
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
+import java.time.ZoneId
 import java.util.Locale
 
-enum class EventKind(val label: String) {
-    WARNING("Warning"),
-    EJECTED("Blocked"),
-    LOCKDOWN("Locked"),
-    TEXT_BLOCKED("Text"),
-    DNS("DNS"),
-    SYSTEM("System")
-}
+/** Saved by name. */
+enum class EventKind { WARNING, EJECTED, LOCKDOWN, TEXT_BLOCKED, DNS, SYSTEM, RESTART }
 
 data class GuardEvent(
     val time: Long,
@@ -46,13 +41,14 @@ object GuardEvents {
         file = f
         try {
             if (f.exists()) {
-                _events.value = f.readLines().mapNotNull { line ->
+                val saved = f.readLines().mapNotNull { line ->
                     val p = line.split('\t', limit = 4)
                     if (p.size < 3) return@mapNotNull null
                     val ts = p[0].toLongOrNull() ?: return@mapNotNull null
                     val kind = EventKind.values().firstOrNull { it.name == p[1] } ?: return@mapNotNull null
                     GuardEvent(ts, kind, p[2], p.getOrElse(3) { "" })
-                }.takeLast(MAX)
+                }
+                _events.value = HistoryLogic.compact(saved, ZoneId.systemDefault()).takeLast(MAX)
             }
         } catch (_: Exception) {
         }
@@ -66,7 +62,7 @@ object GuardEvents {
         val last = _events.value.lastOrNull()
         if (last != null && last.title == t && last.detail == d && now - last.time < DEDUPE_MS) return
 
-        val list = (_events.value + GuardEvent(now, kind, t, d)).takeLast(MAX)
+        val list = HistoryLogic.compact(_events.value + GuardEvent(now, kind, t, d), ZoneId.systemDefault()).takeLast(MAX)
         _events.value = list
         file?.let { f ->
             try {

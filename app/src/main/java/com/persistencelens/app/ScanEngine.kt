@@ -69,7 +69,7 @@ class ScanEngine(private val service: WindowStateTrackerService) {
         DnsWatchdog.start(service)
         // Up to 4.2 a permanent status notification was shown. Deleting its channel removes it too.
         service.getSystemService(NotificationManager::class.java)?.deleteNotificationChannel(OLD_STATUS_CHANNEL)
-        GuardEvents.add(EventKind.SYSTEM, "Protection started")
+        GuardEvents.add(EventKind.SYSTEM, HistoryLogic.STARTED)
         scope.launch {
             try {
                 if (prepare()) scanLoop()
@@ -97,7 +97,7 @@ class ScanEngine(private val service: WindowStateTrackerService) {
         Log.e(TAG, reason, e)
         Diag.log("ERR", reason)
         isActive = false
-        GuardEvents.add(EventKind.SYSTEM, "Protection stopped", "The scanner couldn't run. Open Persistence Lens to start it again.")
+        GuardEvents.add(EventKind.SYSTEM, HistoryLogic.STOPPED, "The scanner couldn't run. Open Persistence Lens to start it again.")
         Feedback.toast(service, "Persistence Lens stopped: $reason")
     }
 

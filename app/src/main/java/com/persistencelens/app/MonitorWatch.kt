@@ -116,7 +116,7 @@ object MonitorWatch {
     private fun report(context: Context, detail: String): Boolean {
         if (prefs(context).getBoolean(KEY_REPORTED, false)) return false
         prefs(context).edit().putBoolean(KEY_REPORTED, true).commit()
-        GuardEvents.add(EventKind.SYSTEM, "Monitoring stopped", detail)
+        GuardEvents.add(EventKind.SYSTEM, HistoryLogic.MONITORING_STOPPED, detail)
         return true
     }
 

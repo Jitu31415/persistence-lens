@@ -1,5 +1,6 @@
 package com.persistencelens.app
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,14 +13,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -43,6 +47,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 
 /** Re-reads process-wide state (services, scan status, lockouts) once per second. */
@@ -475,48 +482,87 @@ private fun StatusTab(now: Long, onMinimize: () -> Unit) {
 @Composable
 private fun HistoryTab() {
     val events by GuardEvents.events.collectAsState()
-    if (events.isEmpty()) {
-        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+    var onlyBlocks by remember { mutableStateOf(false) }
+    val days = remember(events, onlyBlocks) { HistoryLogic.days(events, onlyBlocks, ZoneId.systemDefault()) }
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = !onlyBlocks, onClick = { onlyBlocks = false }, label = { Text("Everything") })
+                FilterChip(selected = onlyBlocks, onClick = { onlyBlocks = true }, label = { Text("Blocks only") })
+            }
+        }
+        if (days.isEmpty()) item {
             Text(
-                "Nothing yet. Warnings, blocks, lockouts and system changes will appear here.",
+                if (onlyBlocks) "Nothing has been blocked yet." else "Nothing yet. Warnings, blocks and changes will appear here.",
+                Modifier.fillMaxWidth().padding(24.dp),
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-    } else {
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(events.asReversed()) { e -> EventRow(e) }
+        items(days) { DayCard(it) }
+    }
+}
+
+@Composable
+private fun DayCard(day: HistoryDay) {
+    val today = LocalDate.now()
+    val name = when (day.date) {
+        today -> "Today"
+        today.minusDays(1) -> "Yesterday"
+        else -> day.date.format(DateTimeFormatter.ofPattern("EEEE, MMM d"))
+    }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(name, style = MaterialTheme.typography.titleMedium)
+                if (day.blocks > 0) Text(
+                    "${day.blocks} blocked",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+            day.rows.forEach { EventRow(it) }
+            day.restarts?.let { e ->
+                val n = HistoryLogic.count(e)
+                Text(
+                    "Restarted by itself ${if (n == 1) "once" else "$n times"}, last at ${clock(e.time)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun EventRow(e: GuardEvent) {
-    val color = when (e.kind) {
-        EventKind.EJECTED, EventKind.LOCKDOWN, EventKind.TEXT_BLOCKED -> MaterialTheme.colorScheme.error
-        EventKind.WARNING -> MaterialTheme.colorScheme.tertiary
-        EventKind.DNS, EventKind.SYSTEM -> MaterialTheme.colorScheme.primary
+private fun clock(time: Long): String = android.text.format.DateFormat.getTimeFormat(LocalContext.current).format(time)
+
+@Composable
+private fun EventRow(row: HistoryRow) {
+    val e = row.event
+    val color = when {
+        HistoryLogic.isBlock(e) -> MaterialTheme.colorScheme.error
+        e.kind == EventKind.WARNING -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.outline
     }
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                android.text.format.DateFormat.format("MMM d, HH:mm", e.time).toString(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(e.kind.label, style = MaterialTheme.typography.bodySmall, color = color, fontWeight = FontWeight.Bold)
-        }
-        Text(e.title, style = MaterialTheme.typography.bodyLarge)
-        if (e.detail.isNotEmpty()) {
-            Text(
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.padding(top = 7.dp).size(10.dp).background(color, CircleShape))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(e.title, style = MaterialTheme.typography.bodyLarge)
+            if (e.detail.isNotEmpty()) Text(
                 e.detail,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(clock(e.time), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (row.times > 1) Text("${row.times} times", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
         }
     }
 }
