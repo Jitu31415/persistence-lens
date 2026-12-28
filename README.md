@@ -249,7 +249,7 @@ don't allow it, you confirm each update yourself.
 | Device admin | Stops the app from being uninstalled on impulse |
 | Internet | Checks the safe DNS, looks for updates, downloads the film list |
 | Install apps | Installs its own updates |
-| Notifications | Shows the status and tells you when monitoring stops |
+| Notifications | Tells you when monitoring stops, a wait is over or an update is ready |
 
 ## Build it yourself
 

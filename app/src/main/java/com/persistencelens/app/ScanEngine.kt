@@ -1,9 +1,6 @@
 package com.persistencelens.app
 
-import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -13,7 +10,6 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.media.AudioManager
 import android.os.PowerManager
-import android.text.format.DateFormat
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -42,8 +38,7 @@ class ScanEngine(private val service: WindowStateTrackerService) {
             private set
 
         private const val TAG = "ScanEngine"
-        private const val CHANNEL_ID = "protection_status"
-        private const val NOTIFICATION_ID = 101
+        private const val OLD_STATUS_CHANNEL = "protection_status"
 
         private const val SCAN_INTERVAL_MS = 30_000L
         private const val VIDEO_SCAN_INTERVAL_MS = 15_000L
@@ -72,7 +67,8 @@ class ScanEngine(private val service: WindowStateTrackerService) {
     fun start() {
         isActive = true
         DnsWatchdog.start(service)
-        updateNotification("Checking your screen.")
+        // Up to 4.2 a permanent status notification was shown. Deleting its channel removes it too.
+        service.getSystemService(NotificationManager::class.java)?.deleteNotificationChannel(OLD_STATUS_CHANNEL)
         GuardEvents.add(EventKind.SYSTEM, "Protection started")
         scope.launch {
             try {
@@ -89,7 +85,6 @@ class ScanEngine(private val service: WindowStateTrackerService) {
         isActive = false
         job.cancel()
         DnsWatchdog.stop(service)
-        notificationManager()?.cancel(NOTIFICATION_ID)
         // A scan may still be running; closing the models under it would crash native code.
         CoroutineScope(Dispatchers.Default).launch {
             job.join()
@@ -102,7 +97,6 @@ class ScanEngine(private val service: WindowStateTrackerService) {
         Log.e(TAG, reason, e)
         Diag.log("ERR", reason)
         isActive = false
-        notificationManager()?.cancel(NOTIFICATION_ID)
         GuardEvents.add(EventKind.SYSTEM, "Protection stopped", "The scanner couldn't run. Open Persistence Lens to start it again.")
         Feedback.toast(service, "Persistence Lens stopped: $reason")
     }
@@ -307,7 +301,6 @@ class ScanEngine(private val service: WindowStateTrackerService) {
                 DataLog.scan(pkg, score, features, verdict, sameAsLast, action.name.lowercase())
                 lastScanPkg = pkg
                 lastScanSig = if (action == FlagTracker.Action.LOCK || action == FlagTracker.Action.EJECT) null else features.sig
-                updateNotification("Last check ${DateFormat.format("HH:mm:ss", System.currentTimeMillis())} · $verdict")
 
                 val waitMs = (nextDelay - (DeviceClock.elapsedMs() - cycleStart)).coerceAtLeast(1_000L)
                 GuardStatus.nextScanAtMs = System.currentTimeMillis() + waitMs
@@ -446,32 +439,5 @@ class ScanEngine(private val service: WindowStateTrackerService) {
             if (bitmap.getPixel(x, y) and 0x00FFFFFF != 0) return false
         }
         return true
-    }
-
-    private fun notificationManager() = service.getSystemService(NotificationManager::class.java)
-
-    private fun updateNotification(text: String) {
-        val manager = notificationManager() ?: return
-        try {
-            manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Protection status", NotificationManager.IMPORTANCE_LOW)
-            )
-            val open = PendingIntent.getActivity(
-                service, 0, Intent(service, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-            )
-            manager.notify(
-                NOTIFICATION_ID,
-                Notification.Builder(service, CHANNEL_ID)
-                    .setContentTitle("Persistence Lens is active")
-                    .setContentText(text)
-                    .setSmallIcon(R.drawable.ic_stat_lens)
-                    .setContentIntent(open)
-                    .setOnlyAlertOnce(true)
-                    .setOngoing(true)
-                    .build()
-            )
-        } catch (_: SecurityException) {
-        }
     }
 }
